@@ -2,11 +2,19 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
+from uuid import uuid4
 
-from app.models.enums import UserRole
+from app.models.catalog import Career
+from app.models.enums import AcademicStatus, UserRole
 from app.models.identity import Role, User, user_roles
 from app.models.optimization import AuditLog
-from app.schemas.auth import ChangePasswordRequest, UserCreateRequest
+from app.models.participation import Company, CompanyUser, Student
+from app.schemas.auth import (
+    ChangePasswordRequest,
+    CompanyRegistrationRequest,
+    StudentRegistrationRequest,
+    UserCreateRequest,
+)
 from app.security.passwords import hash_password, verify_password
 
 
@@ -55,6 +63,144 @@ def create_user(
             status_code=status.HTTP_409_CONFLICT,
             detail="No se pudo crear el usuario; revise si el correo ya existe.",
         ) from exc
+    db.refresh(user)
+    return user
+
+
+def _create_public_user(
+    db: Session,
+    *,
+    email: str,
+    password: str,
+    display_name: str,
+    role_name: UserRole,
+) -> User:
+    if db.scalar(select(User.id).where(User.email == email)) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="El correo ya está registrado.")
+
+    role = db.scalar(select(Role).where(Role.name == role_name))
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="El catálogo de roles no está inicializado. Aplique las migraciones.",
+        )
+
+    user = User(
+        username=f"self-{uuid4().hex}",
+        email=email,
+        password_hash=hash_password(password),
+        display_name=display_name,
+        roles=[role],
+    )
+    db.add(user)
+    db.flush()
+    return user
+
+
+def register_student(db: Session, payload: StudentRegistrationRequest) -> User:
+    career = db.scalar(
+        select(Career).where(
+            Career.id == payload.career_id,
+            Career.is_active.is_(True),
+        )
+    )
+    if career is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Seleccione una carrera activa.",
+        )
+
+    try:
+        user = _create_public_user(
+            db,
+            email=str(payload.email),
+            password=payload.password,
+            display_name=f"{payload.first_name} {payload.last_name}",
+            role_name=UserRole.STUDENT,
+        )
+        db.add(
+            Student(
+                user_id=user.id,
+                career_id=career.id,
+                code=f"REG-{uuid4().hex.upper()}",
+                first_name=payload.first_name,
+                last_name=payload.last_name,
+                email=str(payload.email),
+                professional_summary=payload.professional_summary,
+                semester=payload.semester,
+                academic_status=AcademicStatus.ACTIVE,
+                availability_hours_per_week=payload.availability_hours_per_week,
+                preferred_modality=payload.preferred_modality,
+            )
+        )
+        db.add(
+            AuditLog(
+                actor_user_id=None,
+                action="user.self_registered",
+                entity_type="user",
+                entity_id=str(user.id),
+                details={"role": UserRole.STUDENT.value},
+            )
+        )
+        db.flush()
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El correo o perfil ya está registrado.",
+        ) from exc
+
+    db.refresh(user)
+    return user
+
+
+def register_company(db: Session, payload: CompanyRegistrationRequest) -> User:
+    company_values = payload.company.model_dump()
+    company_values["institutional_email"] = (
+        str(payload.company.institutional_email)
+        if payload.company.institutional_email is not None
+        else str(payload.email)
+    )
+    if company_values["contact_name"] is None:
+        company_values["contact_name"] = payload.display_name
+
+    try:
+        user = _create_public_user(
+            db,
+            email=str(payload.email),
+            password=payload.password,
+            display_name=payload.display_name,
+            role_name=UserRole.COMPANY,
+        )
+        company = Company(**company_values)
+        db.add(company)
+        db.flush()
+        db.add(
+            CompanyUser(
+                company_id=company.id,
+                user_id=user.id,
+                is_company_admin=True,
+            )
+        )
+        db.add(
+            AuditLog(
+                actor_user_id=None,
+                action="user.self_registered",
+                entity_type="user",
+                entity_id=str(user.id),
+                details={"role": UserRole.COMPANY.value},
+            )
+        )
+        db.flush()
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El correo o la identificación tributaria ya está registrada.",
+        ) from exc
+
     db.refresh(user)
     return user
 

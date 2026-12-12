@@ -23,11 +23,11 @@ def test_weighted_compatibility_uses_shared_alternative_group_formula() -> None:
         _requirement("Excel", "0.25", "70", "database"),
     ]
     assessments = {
-        "Python": (Decimal("80"), ValidationStatus.VERIFIED, True),
-        "SQL": (Decimal("90"), ValidationStatus.VERIFIED, True),
+        "Python": (Decimal("80"), ValidationStatus.VERIFIED, True, "staff_review"),
+        "SQL": (Decimal("90"), ValidationStatus.VERIFIED, True, "staff_review"),
     }
 
-    score, matched, missing, hard_fail, review_required = (
+    score, matched, missing, hard_fail, review_required, provisional = (
         calculate_weighted_compatibility(requirements, assessments)
     )
 
@@ -36,14 +36,60 @@ def test_weighted_compatibility_uses_shared_alternative_group_formula() -> None:
     assert missing == []
     assert hard_fail is False
     assert review_required is False
+    assert provisional is False
 
 
 def test_unverified_mandatory_competency_requires_review() -> None:
     requirements = [_requirement("Python", "1", "60")]
 
-    _score, _matched, _missing, hard_fail, review_required = (
+    _score, _matched, _missing, hard_fail, review_required, provisional = (
         calculate_weighted_compatibility(requirements, {})
     )
 
     assert hard_fail is False
     assert review_required is True
+    assert provisional is False
+
+
+def test_student_self_report_contributes_only_to_provisional_compatibility() -> None:
+    requirements = [_requirement("Python", "1", "60")]
+    assessments = {
+        "Python": (
+            Decimal("85"),
+            ValidationStatus.PENDING,
+            False,
+            "student_self_report",
+        )
+    }
+
+    score, matched, missing, hard_fail, review_required, provisional = (
+        calculate_weighted_compatibility(requirements, assessments)
+    )
+
+    assert score == Decimal("85.00")
+    assert matched == []
+    assert missing == ["Python"]
+    assert hard_fail is False
+    assert review_required is True
+    assert provisional is True
+
+
+def test_other_pending_assessments_do_not_influence_provisional_score() -> None:
+    requirements = [_requirement("Python", "1", "60")]
+    assessments = {
+        "Python": (
+            Decimal("85"),
+            ValidationStatus.PENDING,
+            False,
+            "staff_entry",
+        )
+    }
+
+    score, _matched, _missing, hard_fail, review_required, provisional = (
+        calculate_weighted_compatibility(requirements, assessments)
+    )
+
+    assert score == Decimal("0.00")
+    assert hard_fail is False
+    assert review_required is True
+    assert provisional is False

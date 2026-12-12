@@ -299,7 +299,7 @@ def calculate_matches(
                     f"Ninguna opción del grupo alternativo «{group_name}» alcanza el mínimo requerido.",
                 )
 
-        score, _matched, _missing, _hard_fail, _review_required = (
+        score, _matched, _missing, _hard_fail, _review_required, _provisional = (
             calculate_weighted_compatibility(competencies, student_assessments)
         )
         if hard_fail:

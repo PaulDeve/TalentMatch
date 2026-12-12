@@ -4,7 +4,7 @@ import { z } from "zod";
 import { useAuth } from "../auth/AuthContext";
 import { getApiErrorMessage } from "../services/api";
 import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 
 const loginSchema = z.object({
@@ -60,6 +60,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="login-footnote">El acceso y los permisos se verifican en el servidor.</p>
+        <p className="login-footnote">¿Aún no tienes cuenta? <Link to="/register">Regístrate</Link></p>
       </section>
     </main>
   );

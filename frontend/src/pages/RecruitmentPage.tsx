@@ -21,6 +21,7 @@ interface Opportunity {
   published_at: string | null;
   compatibility_score: number | null;
   eligible: boolean | null;
+  provisional: boolean;
   matched: string[];
   missing: string[];
   reasons: string[];
@@ -31,6 +32,7 @@ interface Application {
   vacancy_id: number;
   student_id: number;
   compatibility_score: string;
+  explanation: string | null;
   status: string;
   cover_letter: string | null;
   company_note: string | null;
@@ -43,6 +45,7 @@ interface Invitation {
   student_id: number;
   company_id: number;
   compatibility_score: string;
+  explanation: string | null;
   status: string;
   student_note: string | null;
   company_note: string | null;
@@ -73,6 +76,7 @@ interface Recommendation {
   preferred_modality: string | null;
   compatibility_score: number;
   eligible: boolean;
+  provisional: boolean;
   matched: string[];
   missing: string[];
   reasons: string[];
@@ -432,6 +436,7 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
                 <div className="matching-metric"><span>Compatibilidad</span><strong>{opportunity.compatibility_score?.toFixed(2) ?? "—"} %</strong></div>
                 <div className="matching-metric"><span>Plazas disponibles</span><strong>{opportunity.available_capacity}</strong></div>
               </div>
+              {opportunity.provisional && <p className="form-hint">Puntaje provisional: incluye competencias declaradas que aún no están verificadas.</p>}
               <p className="form-hint">{opportunity.reasons.join(" ")}</p>
               {opportunity.matched.length > 0 && <p className="form-hint">Competencias coincidentes: {opportunity.matched.join(", ")}</p>}
               {opportunity.missing.length > 0 && <p className="form-hint">Competencias faltantes: {opportunity.missing.join(", ")}</p>}
@@ -456,6 +461,7 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
             <article className="company-assignment-card" key={application.id}>
               <strong>Postulación #{application.id} · Vacante #{application.vacancy_id}</strong>
               <span>Compatibilidad {Number(application.compatibility_score).toFixed(2)} % · Estado {formatStatus(application.status)}</span>
+              {application.explanation && <p className="form-hint">{application.explanation}</p>}
               {isStudent && application.status === "PENDIENTE" && (
                 <button className="secondary-button" onClick={() => withdraw.mutate(application.id)}>Retirar postulación</button>
               )}
@@ -487,6 +493,7 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
             <article className="company-assignment-card" key={invitation.id}>
               <strong>Invitación #{invitation.id} · Vacante #{invitation.vacancy_id}</strong>
               <span>Compatibilidad {Number(invitation.compatibility_score).toFixed(2)} % · Estado {formatStatus(invitation.status)}</span>
+              {invitation.explanation && <p className="form-hint">{invitation.explanation}</p>}
               {linkages.data?.some((linkage) => linkage.invitation_id === invitation.id && linkage.status === "CONFIRMADA") && (
                 <span>Vinculación confirmada</span>
               )}
@@ -549,6 +556,7 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
                   : ""}
               </span>
               <span>Compatibilidad {recommendation.compatibility_score.toFixed(2)} %</span>
+              {recommendation.provisional && <p className="form-hint">Puntaje provisional: incluye competencias declaradas que aún no están verificadas.</p>}
               <p>{recommendation.reasons.join(" ")}</p>
               <button
                 className="primary-button compact-button"
@@ -571,6 +579,15 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
               <strong>Vinculación #{linkage.id}</strong>
               <span>Estudiante #{linkage.student_id} · Empresa #{linkage.company_id} · Vacante #{linkage.vacancy_id}</span>
               <span>Compatibilidad {Number(linkage.compatibility_score).toFixed(2)} % · {formatStatus(linkage.status)}</span>
+              {(linkage.application_id !== null
+                ? applications.data?.find((application) => application.id === linkage.application_id)?.explanation
+                : invitations.data?.find((invitation) => invitation.id === linkage.invitation_id)?.explanation) && (
+                <p className="form-hint">
+                  {linkage.application_id !== null
+                    ? applications.data?.find((application) => application.id === linkage.application_id)?.explanation
+                    : invitations.data?.find((invitation) => invitation.id === linkage.invitation_id)?.explanation}
+                </p>
+              )}
               {isStudent && linkage.application_id !== null && linkage.status === "PENDIENTE" && (
                 <div className="form-actions">
                   <button

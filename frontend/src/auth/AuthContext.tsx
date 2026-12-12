@@ -25,10 +25,39 @@ interface ChangePasswordRequest {
   new_password: string;
 }
 
+export interface StudentRegistrationData {
+  email: string;
+  password: string;
+  first_name: string;
+  last_name: string;
+  career_id: number;
+  semester: number;
+  professional_summary?: string;
+}
+
+export interface CompanyRegistrationData {
+  email: string;
+  password: string;
+  display_name: string;
+  company: {
+    commercial_name: string;
+    legal_name?: string;
+    tax_id?: string;
+    sector?: string;
+    city?: string;
+    institutional_email?: string;
+    phone?: string;
+    contact_name?: string;
+    description?: string;
+  };
+}
+
 interface AuthContextValue {
   user: AuthUser | null;
   isInitializing: boolean;
   login: (email: string, password: string) => Promise<void>;
+  registerStudent: (request: StudentRegistrationData) => Promise<void>;
+  registerCompany: (request: CompanyRegistrationData) => Promise<void>;
   changePassword: (request: ChangePasswordRequest) => Promise<void>;
   logout: () => void;
 }
@@ -69,6 +98,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isInitializing,
       async login(email, password) {
         const { data } = await api.post<LoginResponse>("/auth/login", { identifier: email, password });
+        queryClient.clear();
+        setAccessToken(data.access_token);
+        setUser(data.user);
+      },
+      async registerStudent(request) {
+        const { data } = await api.post<LoginResponse>("/auth/register/student", request);
+        queryClient.clear();
+        setAccessToken(data.access_token);
+        setUser(data.user);
+      },
+      async registerCompany(request) {
+        const { data } = await api.post<LoginResponse>("/auth/register/company", request);
         queryClient.clear();
         setAccessToken(data.access_token);
         setUser(data.user);

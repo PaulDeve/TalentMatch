@@ -8,7 +8,9 @@ from app.models.identity import User
 from app.models.optimization import Notification
 from app.schemas.auth import (
     ChangePasswordRequest,
+    CompanyRegistrationRequest,
     LoginRequest,
+    StudentRegistrationRequest,
     TokenResponse,
     UserCreateRequest,
     UserListResponse,
@@ -18,7 +20,14 @@ from app.schemas.auth import (
 from app.security.dependencies import get_current_user, require_roles
 from app.security.passwords import hash_password, verify_password
 from app.security.tokens import create_access_token, get_jwt_secret
-from app.services.users import change_password, create_user, list_users, set_user_active
+from app.services.users import (
+    change_password,
+    create_user,
+    list_users,
+    register_company,
+    register_student,
+    set_user_active,
+)
 
 router = APIRouter()
 DUMMY_PASSWORD_HASH = hash_password("invalid-account-placeholder")
@@ -56,6 +65,44 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    token, expires_in = create_access_token(str(user.id), user.auth_version)
+    return TokenResponse(
+        access_token=token,
+        expires_in=expires_in,
+        user=_user_response(user),
+    )
+
+
+@router.post(
+    "/auth/register/student",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_student_account(
+    payload: StudentRegistrationRequest,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    get_jwt_secret()
+    user = register_student(db, payload)
+    token, expires_in = create_access_token(str(user.id), user.auth_version)
+    return TokenResponse(
+        access_token=token,
+        expires_in=expires_in,
+        user=_user_response(user),
+    )
+
+
+@router.post(
+    "/auth/register/company",
+    response_model=TokenResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def register_company_account(
+    payload: CompanyRegistrationRequest,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    get_jwt_secret()
+    user = register_company(db, payload)
     token, expires_in = create_access_token(str(user.id), user.auth_version)
     return TokenResponse(
         access_token=token,

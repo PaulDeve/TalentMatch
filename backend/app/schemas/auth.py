@@ -1,8 +1,10 @@
 import re
+from decimal import Decimal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 from app.models.enums import UserRole
+from app.schemas.business import CompanyCreate
 
 
 class LoginRequest(BaseModel):
@@ -70,6 +72,62 @@ class UserCreateRequest(BaseModel):
         if len(set(value)) != len(value):
             raise ValueError("No se permiten roles duplicados")
         return value
+
+
+class StudentRegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+    first_name: str = Field(min_length=1, max_length=100)
+    last_name: str = Field(min_length=1, max_length=120)
+    career_id: int = Field(gt=0)
+    semester: int = Field(ge=1)
+    professional_summary: str | None = Field(default=None, max_length=4000)
+    availability_hours_per_week: Decimal | None = Field(default=None, ge=0, le=168)
+    preferred_modality: str | None = Field(default=None, max_length=32)
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @field_validator("first_name", "last_name")
+    @classmethod
+    def normalize_required_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Este campo es obligatorio.")
+        return normalized
+
+    @field_validator("professional_summary", "preferred_modality")
+    @classmethod
+    def normalize_optional_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or None
+
+
+class CompanyRegistrationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    email: EmailStr
+    password: str = Field(min_length=12, max_length=128)
+    display_name: str = Field(min_length=1, max_length=160)
+    company: CompanyCreate
+
+    @field_validator("email")
+    @classmethod
+    def normalize_email(cls, value: EmailStr) -> str:
+        return str(value).strip().lower()
+
+    @field_validator("display_name")
+    @classmethod
+    def normalize_display_name(cls, value: str) -> str:
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("El nombre de contacto es obligatorio.")
+        return normalized
 
 
 class UserResponse(BaseModel):

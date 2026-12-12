@@ -20,18 +20,22 @@ HUNDRED = Decimal("100")
 def calculate_weighted_compatibility(
     requirements: list[VacancyCompetency],
     assessments: dict[
-        int, tuple[Decimal | None, ValidationStatus | None, bool] | None
+        int,
+        tuple[Decimal | None, ValidationStatus | None, bool]
+        | tuple[Decimal | None, ValidationStatus | None, bool, str | None]
+        | None,
     ],
-) -> tuple[Decimal, list[str], list[str], bool, bool]:
+) -> tuple[Decimal, list[str], list[str], bool, bool, bool]:
     total_weight = sum((item.weight for item in requirements), start=ZERO)
     if total_weight <= ZERO:
-        return ZERO, [], [], False, False
+        return ZERO, [], [], False, False, False
 
     weighted_score = ZERO
     matched: list[str] = []
     missing: list[str] = []
     hard_fail = False
     review_required = False
+    provisional = False
     grouped: dict[str, list] = {}
 
     for requirement in requirements:
@@ -41,6 +45,12 @@ def calculate_weighted_compatibility(
             and assessment[1] == ValidationStatus.VERIFIED
             and assessment[0] is not None
             and assessment[2]
+        )
+        self_reported = (
+            assessment is not None
+            and assessment[0] is not None
+            and assessment[1] == ValidationStatus.PENDING
+            and assessment[-1] == "student_self_report"
         )
         if requirement.alternative_group:
             grouped.setdefault(requirement.alternative_group, []).append(requirement)
@@ -54,16 +64,21 @@ def calculate_weighted_compatibility(
                 missing.append(requirement.competency.name)
                 if requirement.is_mandatory:
                     hard_fail = True
-        elif requirement.is_mandatory:
-            missing.append(requirement.competency.name)
-            if assessment is not None and assessment[1] == ValidationStatus.REJECTED:
-                hard_fail = True
-            else:
-                review_required = True
+        else:
+            if self_reported:
+                weighted_score += assessment[0] * requirement.weight
+                provisional = True
+            if requirement.is_mandatory:
+                missing.append(requirement.competency.name)
+                if assessment is not None and assessment[1] == ValidationStatus.REJECTED:
+                    hard_fail = True
+                else:
+                    review_required = True
 
     for group_requirements in grouped.values():
         scored = []
         passing = []
+        provisional_scores = []
         for requirement in group_requirements:
             assessment = assessments.get(requirement.competency_id)
             if (
@@ -75,6 +90,16 @@ def calculate_weighted_compatibility(
                 scored.append((requirement, assessment[0]))
                 if assessment[0] >= requirement.minimum_score:
                     passing.append(requirement)
+            elif (
+                assessment is not None
+                and assessment[1] == ValidationStatus.PENDING
+                and assessment[0] is not None
+                and assessment[-1] == "student_self_report"
+            ):
+                provisional_scores.append((requirement, assessment[0]))
+        if not passing and provisional_scores:
+            scored.extend(provisional_scores)
+            provisional = True
         scored_weight = sum(
             (requirement.weight for requirement, _score in scored),
             start=ZERO,
@@ -115,7 +140,14 @@ def calculate_weighted_compatibility(
         Decimal("0.01"),
         rounding=ROUND_HALF_UP,
     )
-    return min(HUNDRED, max(ZERO, score)), matched, missing, hard_fail, review_required
+    return (
+        min(HUNDRED, max(ZERO, score)),
+        matched,
+        missing,
+        hard_fail,
+        review_required,
+        provisional,
+    )
 
 
 def calculate_student_vacancy_match(
@@ -173,18 +205,26 @@ def calculate_student_vacancy_match(
     )
 
     assessments = {
-        competency_id: (score, validation_status, has_evidence)
-        for competency_id, score, validation_status, has_evidence in db.execute(
+        competency_id: (score, validation_status, has_evidence, source)
+        for competency_id, score, validation_status, has_evidence, source in db.execute(
             select(
                 StudentCompetency.competency_id,
                 StudentCompetency.score,
                 StudentCompetency.validation_status,
                 evidence_verified,
+                StudentCompetency.source,
             ).where(StudentCompetency.student_id == student.id)
         )
     }
 
-    score, matched, missing, competency_hard_fail, competency_review_required = (
+    (
+        score,
+        matched,
+        missing,
+        competency_hard_fail,
+        competency_review_required,
+        provisional,
+    ) = (
         calculate_weighted_compatibility(requirements, assessments)
     )
     hard_fail = hard_fail or competency_hard_fail
@@ -217,11 +257,17 @@ def calculate_student_vacancy_match(
         reasons.append("Hay requisitos pendientes de verificación.")
     else:
         reasons.append("No cumple al menos un requisito obligatoria o académico.")
+    if provisional:
+        reasons.append(
+            "La compatibilidad es provisional y se basa en competencias declaradas "
+            "por el estudiante que todavía no están verificadas."
+        )
 
     return {
         "compatibility_score": score,
         "eligible": eligible,
         "eligibility_status": eligibility_status,
+        "provisional": provisional,
         "matched": matched,
         "missing": missing,
         "reasons": reasons,

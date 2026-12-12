@@ -41,6 +41,7 @@ class VacancyRecommendation(AcademicRequest):
     professional_area: str
     compatibility_score: Decimal
     eligible: bool
+    provisional: bool
     matched: list[str]
     missing: list[str]
     reasons: list[str]
@@ -54,6 +55,7 @@ class StudentRecommendation(AcademicRequest):
     semester: int
     compatibility_score: Decimal
     eligible: bool
+    provisional: bool
     matched: list[str]
     missing: list[str]
     reasons: list[str]

@@ -14,8 +14,15 @@ from app.database.base import Base
 from app.database.session import get_db
 import app.models  # noqa: F401
 from app.main import app
+from app.models.catalog import Career, Competency
 from app.models.calls import Call
-from app.models.enums import CallStatus, OptimizationMethod, OptimizationStatus, UserRole
+from app.models.enums import (
+    CallStatus,
+    CompetencyCategory,
+    OptimizationMethod,
+    OptimizationStatus,
+    UserRole,
+)
 from app.models.identity import Role, User
 from app.models.optimization import AuditLog, OptimizationAssignment, OptimizationRun
 from app.models.participation import Company, Student, Vacancy
@@ -92,6 +99,184 @@ def test_login_returns_bearer_token_and_me_hides_password_hash(auth_client) -> N
     assert profile.status_code == 200
     assert profile.json()["email"] == "admin@example.edu"
     assert "password_hash" not in profile.json()
+
+
+def test_public_student_registration_creates_own_portal_profile(auth_client) -> None:
+    client, engine = auth_client
+    with Session(engine) as db:
+        career = Career(code="SELF-CAREER", name="Carrera de autoservicio")
+        db.add(career)
+        db.commit()
+        career_id = career.id
+
+    response = client.post(
+        "/api/auth/register/student",
+        json={
+            "email": "new.student@example.edu",
+            "password": "student-password-2026",
+            "first_name": "Nuevo",
+            "last_name": "Estudiante",
+            "career_id": career_id,
+            "semester": 4,
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["user"]["roles"] == ["student"]
+    assert body["user"]["email"] == "new.student@example.edu"
+    assert "password_hash" not in body["user"]
+    headers = {"Authorization": f"Bearer {body['access_token']}"}
+    profile = client.get("/api/portal/student", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json()["profile"]["email"] == "new.student@example.edu"
+    assert profile.json()["profile"]["career_id"] == career_id
+    assert profile.json()["profile"]["has_portal_account"] is True
+    assert client.get("/api/admin/users", headers=headers).status_code == 403
+
+    forged_role = client.post(
+        "/api/auth/register/student",
+        json={
+            "email": "forged.student@example.edu",
+            "password": "student-password-2026",
+            "first_name": "Sin",
+            "last_name": "Privilegios",
+            "career_id": career_id,
+            "semester": 1,
+            "roles": ["admin"],
+        },
+    )
+    assert forged_role.status_code == 422
+
+
+def test_public_company_registration_creates_private_company_membership(auth_client) -> None:
+    client, _engine = auth_client
+    response = client.post(
+        "/api/auth/register/company",
+        json={
+            "email": "contact@self-company.example",
+            "password": "company-password-2026",
+            "display_name": "Contacto de prueba",
+            "company": {
+                "commercial_name": "Empresa de autoservicio",
+                "tax_id": "SELF-REG-001",
+            },
+        },
+    )
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["user"]["roles"] == ["company"]
+    headers = {"Authorization": f"Bearer {body['access_token']}"}
+    companies = client.get("/api/companies", headers=headers)
+    assert companies.status_code == 200
+    assert companies.json()["total"] == 1
+    assert companies.json()["items"][0]["commercial_name"] == "Empresa de autoservicio"
+    assert companies.json()["items"][0]["contact_name"] == "Contacto de prueba"
+    assert client.get("/api/admin/users", headers=headers).status_code == 403
+
+
+def test_public_accounts_get_provisional_matching_without_staff_review(auth_client) -> None:
+    client, engine = auth_client
+    with Session(engine) as db:
+        career = Career(code="DIRECT-CAREER", name="Carrera directa")
+        competency = Competency(
+            code="DIRECT-PYTHON",
+            name="Python",
+            category=CompetencyCategory.TECHNICAL,
+        )
+        db.add_all([career, competency])
+        db.commit()
+        career_id = career.id
+        competency_id = competency.id
+
+    student_registration = client.post(
+        "/api/auth/register/student",
+        json={
+            "email": "direct.student@example.edu",
+            "password": "student-password-2026",
+            "first_name": "Estudiante",
+            "last_name": "Directo",
+            "career_id": career_id,
+            "semester": 4,
+        },
+    )
+    company_registration = client.post(
+        "/api/auth/register/company",
+        json={
+            "email": "direct.company@example.com",
+            "password": "company-password-2026",
+            "display_name": "Empresa Directa",
+            "company": {"commercial_name": "Empresa Directa"},
+        },
+    )
+    assert student_registration.status_code == 201
+    assert company_registration.status_code == 201
+    student_headers = {
+        "Authorization": f"Bearer {student_registration.json()['access_token']}"
+    }
+    company_headers = {
+        "Authorization": f"Bearer {company_registration.json()['access_token']}"
+    }
+
+    self_report = client.post(
+        "/api/portal/student/competencies",
+        headers=student_headers,
+        json={
+            "competency_id": competency_id,
+            "score": 85,
+            "evidence_type": "portfolio",
+            "evidence_description": "Proyecto personal de Python.",
+        },
+    )
+    assert self_report.status_code == 201
+    assert self_report.json()["validation_status"] == "pending"
+
+    company = client.get("/api/companies", headers=company_headers)
+    assert company.status_code == 200
+    vacancy = client.post(
+        "/api/vacancies",
+        headers=company_headers,
+        json={
+            "company_id": company.json()["items"][0]["id"],
+            "title": "Práctica de desarrollo",
+            "professional_area": "Tecnología",
+            "description": "Oportunidad publicada por la empresa.",
+            "capacity": 1,
+            "career_ids": [career_id],
+            "competencies": [
+                {
+                    "competency_id": competency_id,
+                    "minimum_score": 70,
+                    "weight_percent": 100,
+                    "is_mandatory": True,
+                }
+            ],
+        },
+    )
+    assert vacancy.status_code == 201
+    published_vacancy = client.patch(
+        f"/api/vacancies/{vacancy.json()['id']}",
+        headers=company_headers,
+        json={"status": "open"},
+    )
+    assert published_vacancy.status_code == 200
+
+    recommendations = client.get(
+        f"/api/recruitment/vacancies/{vacancy.json()['id']}/students",
+        headers=company_headers,
+    )
+    opportunities = client.get(
+        "/api/recruitment/opportunities",
+        headers=student_headers,
+    )
+    recommendation = recommendations.json()[0]
+    opportunity = opportunities.json()[0]
+    for match in (recommendation, opportunity):
+        assert match["compatibility_score"] == 85.0
+        assert match["provisional"] is True
+        assert match["eligible"] is False
+        assert "todavía no están verificadas" in " ".join(match["reasons"])
 
 
 def test_change_password_rotates_token_and_audits_change(auth_client) -> None:

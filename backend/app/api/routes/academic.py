@@ -65,6 +65,18 @@ def read_careers(
     return PageResponse(items=items, total=total, limit=limit, offset=offset)
 
 
+@router.get("/public/careers", response_model=list[CareerResponse])
+def read_public_careers(db: Session = Depends(get_db)) -> list[CareerResponse]:
+    items, _total = academic.list_careers(
+        db,
+        limit=100,
+        offset=0,
+        search=None,
+        active_only=True,
+    )
+    return [CareerResponse.model_validate(item, from_attributes=True) for item in items]
+
+
 @router.get("/careers/{career_id}", response_model=CareerResponse)
 def read_career(
     career_id: int,

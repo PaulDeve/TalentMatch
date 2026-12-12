@@ -30,6 +30,7 @@ import CompetenciesPage from "./pages/CompetenciesPage";
 import CompaniesPage from "./pages/CompaniesPage";
 import CallsPage from "./pages/CallsPage";
 import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
 import MatchingPage from "./pages/MatchingPage";
 import OptimizationPage from "./pages/OptimizationPage";
 import StudentsPage from "./pages/StudentsPage";
@@ -498,6 +499,12 @@ export default function App() {
       <Route
         path="/login"
         element={user ? <Navigate to="/" replace /> : <LoginPage />}
+      />
+      <Route
+        path="/register"
+        element={isInitializing
+          ? <main className="login-screen"><section className="login-card"><p className="state-message">Restaurando sesión…</p></section></main>
+          : user ? <Navigate to="/" replace /> : <RegisterPage />}
       />
       <Route
         path="/*"
