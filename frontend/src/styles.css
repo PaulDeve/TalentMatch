@@ -8,6 +8,7 @@
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #f5f5f7;
   background: #101012;
+  color-scheme: dark;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -101,6 +102,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .login-form input,.form-field input,.form-field select { width: 100%; height: 39px; padding: 0 11px; border: 1px solid #39393f; border-radius: 5px; outline: 0; color: #f5f5f7; background: #151518; font-size: 11px; }
 .login-form input:focus,.form-field input:focus,.form-field select:focus { border-color: #8051a8; box-shadow: 0 0 0 2px #9854db24; }
 .login-form input::placeholder { color: #686870; }
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,input:-webkit-autofill:active { -webkit-text-fill-color: #f5f5f7; -webkit-box-shadow: 0 0 0 1000px #151518 inset; box-shadow: 0 0 0 1000px #151518 inset; caret-color: #f5f5f7; }
+.login-form input:autofill,.form-field input:autofill { color: #f5f5f7; background: #151518; }
 .primary-button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; margin-top: 8px; padding: 0 15px; border: 1px solid #a369d7; border-radius: 5px; color: #fff; background: #7843ba; font-size: 11px; font-weight: 600; transition: background 140ms ease; }
 .primary-button:hover:not(:disabled) { background: #8950c9; }
 .compact-button { min-height: 34px; margin-top: 0; font-size: 10px; }
@@ -165,7 +168,11 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .evidence-form h4 { margin: 0 0 12px; color: #d7d7dc; font-size: 11px; font-weight: 500; }
 .evidence-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 14px; margin-bottom: 13px; }
 .checkbox-field { display: flex; align-items: center; gap: 7px; color: #b7b7bf; font-size: 10px; }
-.checkbox-field input { accent-color: #9854db; }
+.checkbox-field input[type="checkbox"] { display: grid; width: 16px; height: 16px; flex: 0 0 16px; place-content: center; margin: 0; padding: 0; appearance: none; border: 1px solid #55555e; border-radius: 3px; background: #151518; }
+.checkbox-field input[type="checkbox"]::before { width: 8px; height: 4px; content: ""; transform: rotate(-45deg) scale(0); border: solid #fff; border-width: 0 0 2px 2px; }
+.checkbox-field input[type="checkbox"]:checked { border-color: #a369d7; background: #7843ba; }
+.checkbox-field input[type="checkbox"]:checked::before { transform: rotate(-45deg) scale(1); }
+.checkbox-field input[type="checkbox"]:focus-visible { outline: 2px solid #a369d7; outline-offset: 2px; }
 .vacancy-subsection { display: grid; gap: 12px; margin-top: 20px; padding-top: 17px; border-top: 1px solid #303035; }
 .subsection-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .subsection-heading h4 { margin: 0; color: #e8e8eb; font-size: 12px; font-weight: 500; }
