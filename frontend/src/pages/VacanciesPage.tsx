@@ -133,9 +133,8 @@ export default function VacanciesPage() {
     }
   }, [isStaff, companies.data, reset]);
   const save = useMutation({
-    mutationFn: (values: VacancyForm) => {
+    mutationFn: async (values: VacancyForm) => {
       const payload = {
-        company_id: values.company_id ? Number(values.company_id) : undefined,
         title: values.title,
         professional_area: values.professional_area,
         description: values.description,
@@ -163,9 +162,14 @@ export default function VacanciesPage() {
           alternative_group: item.alternative_group.trim() || null,
         })),
       };
-      return editing
-        ? api.patch(`/vacancies/${editing.id}`, payload)
-        : api.post("/vacancies", payload);
+      if (editing) {
+        await api.patch(`/vacancies/${editing.id}`, payload);
+        return;
+      }
+      await api.post("/vacancies", {
+        company_id: values.company_id ? Number(values.company_id) : undefined,
+        ...payload,
+      });
     },
     onSuccess: async () => {
       setActionError(null);
