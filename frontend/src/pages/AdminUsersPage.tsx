@@ -5,6 +5,7 @@ import { z } from "zod";
 import { useState } from "react";
 import { api, getApiErrorMessage } from "../services/api";
 import type { UserRole } from "../auth/AuthContext";
+import { useDialogs } from "../components/Dialogs";
 
 interface ManagedUser {
   id: number;
@@ -41,6 +42,7 @@ const roleLabels: Record<UserRole, string> = {
 };
 
 export default function AdminUsersPage() {
+  const { confirm } = useDialogs();
   const queryClient = useQueryClient();
   const [showForm, setShowForm] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -89,9 +91,9 @@ export default function AdminUsersPage() {
     createUser.mutate(values);
   }
 
-  function toggleStatus(user: ManagedUser) {
+  async function toggleStatus(user: ManagedUser) {
     const action = user.is_active ? "desactivar" : "activar";
-    if (!window.confirm(`¿Confirma ${action} la cuenta de ${user.display_name}?`)) {
+    if (!(await confirm(`¿Confirma ${action} la cuenta de ${user.display_name}?`))) {
       return;
     }
     updateStatus.mutate({ id: user.id, is_active: !user.is_active });

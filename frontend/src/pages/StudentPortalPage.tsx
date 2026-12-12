@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useDialogs } from "../components/Dialogs";
 import { getApiErrorMessage, api } from "../services/api";
 import type { CallStatus, OptimizationStatus } from "../services/analytics";
 
@@ -149,6 +150,7 @@ function formatScore(value: string | null) {
 export type StudentPortalView = "profile" | "competencies" | "calls" | "proposals";
 
 export default function StudentPortalPage({ view = "profile" }: { view?: StudentPortalView }) {
+  const { confirm } = useDialogs();
   const queryClient = useQueryClient();
   const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({});
   const [profileForm, setProfileForm] = useState({
@@ -251,12 +253,10 @@ export default function StudentPortalPage({ view = "profile" }: { view?: Student
       preferredModality: data.profile.preferred_modality ?? "",
     });
   }, [data?.profile]);
-  function submitDecision(assignmentId: number, status: "accepted" | "rejected") {
-    if (
-      status === "rejected"
-      && !window.confirm("El rechazo quedará registrado. La universidad decidirá manualmente si realiza una nueva optimización. ¿Continuar?")
-    ) {
-      return;
+  async function submitDecision(assignmentId: number, status: "accepted" | "rejected") {
+    if (status === "rejected") {
+      const accepted = await confirm("El rechazo quedará registrado. La universidad decidirá manualmente si realiza una nueva optimización. ¿Continuar?");
+      if (!accepted) return;
     }
     decision.mutate({ assignmentId, status });
   }

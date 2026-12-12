@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthContext";
+import { useDialogs } from "../components/Dialogs";
 import { api, getApiErrorMessage } from "../services/api";
 
 type AcademicStatus = "active" | "graduated" | "suspended" | "inactive";
@@ -89,6 +90,7 @@ function studentPayload(values: StudentForm) {
 }
 
 export default function StudentsPage() {
+  const { confirm, prompt } = useDialogs();
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [search, setSearch] = useState("");
@@ -211,9 +213,9 @@ export default function StudentsPage() {
     });
   }
 
-  function confirmStatusChange(student: Student) {
+  async function confirmStatusChange(student: Student) {
     const next = student.academic_status === "inactive" ? "activar" : "desactivar";
-    if (window.confirm(`¿Confirma ${next} al estudiante ${student.code}?`)) changeStatus.mutate(student);
+    if (await confirm(`¿Confirma ${next} al estudiante ${student.code}?`)) changeStatus.mutate(student);
   }
 
   function submitStudent(values: StudentForm) {
@@ -221,10 +223,10 @@ export default function StudentsPage() {
     saveStudent.mutate(values);
   }
 
-  function verifyCompetency(assessment: StudentCompetency) {
+  async function verifyCompetency(assessment: StudentCompetency) {
     let score: number;
     if (assessment.score === null) {
-      const input = window.prompt("Ingrese la puntuación evaluada (0–100):");
+      const input = await prompt("Ingrese la puntuación evaluada (0–100):");
       if (input === null) return;
       score = Number(input);
     } else {
@@ -238,7 +240,7 @@ export default function StudentsPage() {
       setError("No se puede verificar una competencia sin evidencia documentada.");
       return;
     }
-    if (window.confirm(`¿Confirma la puntuación ${score} para ${assessment.competency_name} según la evidencia adjunta?`)) {
+    if (await confirm(`¿Confirma la puntuación ${score} para ${assessment.competency_name} según la evidencia adjunta?`)) {
       review.mutate({ competency: assessment, score });
     }
   }
@@ -280,8 +282,8 @@ export default function StudentsPage() {
         {user?.roles.includes("admin") && <div className="portal-account-panel">
           <div className="portal-account-copy"><strong>Acceso al portal estudiantil</strong><span>{selectedStudent.has_portal_account ? "Este perfil tiene una cuenta vinculada." : "No hay una cuenta vinculada a este perfil."}</span></div>
           {selectedStudent.has_portal_account
-            ? <button className="secondary-button" type="button" disabled={updatePortalAccount.isPending} onClick={() => {
-              if (window.confirm(`¿Desvincular la cuenta del perfil ${selectedStudent.code}?`)) {
+            ? <button className="secondary-button" type="button" disabled={updatePortalAccount.isPending} onClick={async () => {
+              if (await confirm(`¿Desvincular la cuenta del perfil ${selectedStudent.code}?`)) {
                 setPortalAccountError(null);
                 updatePortalAccount.mutate({ userEmail: null });
               }

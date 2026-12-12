@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useDialogs } from "../components/Dialogs";
 import { api, getApiErrorMessage } from "../services/api";
 import { getCallOptions, type OptimizationMethod, type OptimizationStatus, type Page } from "../services/analytics";
 
@@ -109,6 +110,7 @@ function formatDate(value: string) {
 }
 
 export default function ResultsPage() {
+  const { confirm, prompt } = useDialogs();
   const queryClient = useQueryClient();
   const [callId, setCallId] = useState("");
   const [offset, setOffset] = useState(0);
@@ -158,8 +160,8 @@ export default function ResultsPage() {
     setOffset(0);
     setRunId("");
   }
-  function confirmInstitutionally(assignmentId: number) {
-    if (window.confirm("¿Confirma institucionalmente esta asignación aceptada por el estudiante y la empresa?")) {
+  async function confirmInstitutionally(assignmentId: number) {
+    if (await confirm("¿Confirma institucionalmente esta asignación aceptada por el estudiante y la empresa?")) {
       confirmAssignment.mutate({ assignmentId, status: "institutionally_confirmed" });
     }
   }
@@ -243,12 +245,12 @@ export default function ResultsPage() {
               <td>
                 <span className="user-status is-inactive">{decisionStageLabels[assignment.decision_stage]}</span>
                 {assignment.decision_stage === "awaiting_university" && <button className="text-button" disabled={confirmAssignment.isPending} onClick={() => confirmInstitutionally(assignment.assignment_id)}>Confirmar</button>}
-                {assignment.decision_stage === "awaiting_university" && <button className="text-button" disabled={confirmAssignment.isPending} onClick={() => {
-                  const notes = window.prompt("Justificación de la observación:");
+                {assignment.decision_stage === "awaiting_university" && <button className="text-button" disabled={confirmAssignment.isPending} onClick={async () => {
+                  const notes = await prompt("Justificación de la observación:");
                   if (notes?.trim()) confirmAssignment.mutate({ assignmentId: assignment.assignment_id, status: "observed", notes: notes.trim() });
                 }}>Observar</button>}
-                {assignment.decision_stage === "awaiting_university" && <button className="text-button" disabled={confirmAssignment.isPending} onClick={() => {
-                  const notes = window.prompt("Justificación obligatoria de la denegación:");
+                {assignment.decision_stage === "awaiting_university" && <button className="text-button" disabled={confirmAssignment.isPending} onClick={async () => {
+                  const notes = await prompt("Justificación obligatoria de la denegación:");
                   if (notes?.trim()) confirmAssignment.mutate({ assignmentId: assignment.assignment_id, status: "denied", notes: notes.trim() });
                 }}>Denegar</button>}
                 {assignment.decisions.length > 0 && <details className="assignment-decision-history">

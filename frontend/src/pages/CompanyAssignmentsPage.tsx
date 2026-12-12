@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useDialogs } from "../components/Dialogs";
 import { api, getApiErrorMessage } from "../services/api";
 
 type DecisionStage = "awaiting_student" | "awaiting_company" | "awaiting_university" | "rejected" | "confirmed" | "observed" | "denied" | "expired";
@@ -62,6 +63,7 @@ function formatScore(value: string) {
 }
 
 export default function CompanyAssignmentsPage() {
+  const { confirm } = useDialogs();
   const queryClient = useQueryClient();
   const [offset, setOffset] = useState(0);
   const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({});
@@ -82,12 +84,10 @@ export default function CompanyAssignmentsPage() {
     },
   });
 
-  function submitDecision(assignmentId: number, status: "accepted" | "rejected") {
-    if (
-      status === "rejected"
-      && !window.confirm("El rechazo quedará registrado y excluirá esta pareja de una futura optimización manual. ¿Continuar?")
-    ) {
-      return;
+  async function submitDecision(assignmentId: number, status: "accepted" | "rejected") {
+    if (status === "rejected") {
+      const accepted = await confirm("El rechazo quedará registrado y excluirá esta pareja de una futura optimización manual. ¿Continuar?");
+      if (!accepted) return;
     }
     decision.mutate({ assignmentId, status });
   }

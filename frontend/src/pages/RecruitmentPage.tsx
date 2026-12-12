@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
+import { useDialogs } from "../components/Dialogs";
 import { api, getApiErrorMessage } from "../services/api";
 
 interface Opportunity {
@@ -97,6 +98,7 @@ function formatStatus(value: string) {
 }
 
 export default function RecruitmentPage({ view }: { view: "explore" | "applications" | "invitations" | "company" | "linkages" }) {
+  const { confirm, prompt } = useDialogs();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"opportunities" | "applications" | "invitations" | "recommendations" | "linkages">(
@@ -344,8 +346,8 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
     [opportunities.data],
   );
 
-  function applyToOpportunity(opportunity: Opportunity) {
-    const coverLetter = window.prompt("Presentación breve (opcional):") ?? "";
+  async function applyToOpportunity(opportunity: Opportunity) {
+    const coverLetter = (await prompt("Presentación breve (opcional):")) ?? "";
     apply.mutate({ vacancyId: opportunity.vacancy_id, coverLetter });
   }
 
@@ -459,15 +461,15 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
               )}
               {isCompany && application.status === "PENDIENTE" && (
                 <div className="form-actions">
-                  <button className="primary-button compact-button" onClick={() => decideApplication.mutate({
+                  <button className="primary-button compact-button" onClick={async () => decideApplication.mutate({
                     applicationId: application.id,
                     status: "ACEPTADA_EMPRESA",
-                    notes: window.prompt("Observación (opcional):") ?? "",
+                    notes: (await prompt("Observación (opcional):")) ?? "",
                   })}>Aceptar</button>
-                  <button className="secondary-button" onClick={() => decideApplication.mutate({
+                  <button className="secondary-button" onClick={async () => decideApplication.mutate({
                     applicationId: application.id,
                     status: "RECHAZADA_EMPRESA",
-                    notes: window.prompt("Motivo del rechazo:") ?? "",
+                    notes: (await prompt("Motivo del rechazo:")) ?? "",
                   })}>Rechazar</button>
                 </div>
               )}
@@ -490,17 +492,17 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
               )}
               {isStudent && ["ENVIADA", "PENDIENTE_RESPUESTA"].includes(invitation.status) && (
                 <div className="form-actions">
-                  <button className="primary-button compact-button" onClick={() => respondInvitation.mutate({
+                  <button className="primary-button compact-button" onClick={async () => respondInvitation.mutate({
                     invitationId: invitation.id,
                     status: "ACEPTADA_ESTUDIANTE",
-                    notes: window.prompt("Comentario (opcional):") ?? "",
+                    notes: (await prompt("Comentario (opcional):")) ?? "",
                   })}>Aceptar invitación</button>
-                  <button className="secondary-button" onClick={() => {
-                    if (window.confirm("¿Rechazar esta invitación? La decisión quedará registrada.")) {
+                  <button className="secondary-button" onClick={async () => {
+                    if (await confirm("¿Rechazar esta invitación? La decisión quedará registrada.")) {
                       respondInvitation.mutate({
                         invitationId: invitation.id,
                         status: "RECHAZADA_ESTUDIANTE",
-                        notes: window.prompt("Motivo del rechazo:") ?? "",
+                        notes: (await prompt("Motivo del rechazo:")) ?? "",
                       });
                     }
                   }}>Rechazar</button>
@@ -508,8 +510,8 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
               )}
               {isCompany && ["ENVIADA", "PENDIENTE_RESPUESTA", "ACEPTADA_ESTUDIANTE"].includes(invitation.status)
                 && !linkages.data?.some((linkage) => linkage.invitation_id === invitation.id && linkage.status === "CONFIRMADA") && (
-                <button className="secondary-button" onClick={() => {
-                  if (window.confirm("¿Cancelar esta invitación? El estudiante ya no podrá responderla.")) {
+                <button className="secondary-button" onClick={async () => {
+                  if (await confirm("¿Cancelar esta invitación? El estudiante ya no podrá responderla.")) {
                     cancelInvitation.mutate(invitation.id);
                   }
                 }}>Cancelar invitación</button>
@@ -584,8 +586,8 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
                   <button
                     className="secondary-button"
                     disabled={respondApplicationLinkage.isPending}
-                    onClick={() => {
-                      if (window.confirm("¿Rechazar esta vinculación? La decisión quedará registrada.")) {
+                    onClick={async () => {
+                      if (await confirm("¿Rechazar esta vinculación? La decisión quedará registrada.")) {
                         respondApplicationLinkage.mutate({
                           linkageId: linkage.id,
                           status: "RECHAZADA_ESTUDIANTE",

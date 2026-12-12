@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { useAuth } from "../auth/AuthContext";
+import { useDialogs } from "../components/Dialogs";
 import { api, getApiErrorMessage } from "../services/api";
 
 interface Company {
@@ -56,6 +57,7 @@ const emptyCompany: CompanyForm = {
 };
 
 export default function CompaniesPage() {
+  const { confirm } = useDialogs();
   const { user } = useAuth();
   const isAdmin = user?.roles.includes("admin") ?? false;
   const isStaff = user?.roles.some((role) => role === "admin" || role === "coordinator") ?? false;
@@ -213,7 +215,7 @@ export default function CompaniesPage() {
           {memberships.isError && <p className="form-error" role="alert">{getApiErrorMessage(memberships.error)}</p>}
           {memberships.data && memberships.data.length === 0 && <p className="state-message">No hay usuarios asociados a esta empresa.</p>}
           {memberships.data && memberships.data.length > 0 && <div className="table-scroll"><table className="users-table"><thead><tr><th>Usuario</th><th>Correo</th><th>Permiso</th><th>Acción</th></tr></thead><tbody>
-            {memberships.data.map((membership) => <tr key={membership.id}><td><strong>{membership.display_name}</strong></td><td>{membership.email}</td><td>{membership.is_company_admin ? "Administrador" : "Usuario"}</td><td><button className="text-button" disabled={removeUser.isPending} onClick={() => { if (window.confirm(`¿Quitar a ${membership.display_name} de esta empresa?`)) removeUser.mutate(membership); }}>Desasociar</button></td></tr>)}
+            {memberships.data.map((membership) => <tr key={membership.id}><td><strong>{membership.display_name}</strong></td><td>{membership.email}</td><td>{membership.is_company_admin ? "Administrador" : "Usuario"}</td><td><button className="text-button" disabled={removeUser.isPending} onClick={async () => { if (await confirm(`¿Quitar a ${membership.display_name} de esta empresa?`)) removeUser.mutate(membership); }}>Desasociar</button></td></tr>)}
           </tbody></table></div>}
         </section>
       )}

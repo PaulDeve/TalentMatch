@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { useDialogs } from "../components/Dialogs";
 import { api, getApiErrorMessage } from "../services/api";
 
 interface Student {
@@ -70,6 +71,7 @@ function studentLabel(student: Student) {
 }
 
 export default function CallsPage() {
+  const { confirm } = useDialogs();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState<Call | null>(null);
   const [search, setSearch] = useState("");
@@ -184,7 +186,7 @@ export default function CallsPage() {
         {calls.isError && <p className="form-error" role="alert">{getApiErrorMessage(calls.error)}</p>}
         {calls.data?.items.length === 0 && <p className="state-message">No hay convocatorias que coincidan con los filtros.</p>}
         {calls.data && calls.data.items.length > 0 && <div className="table-scroll"><table className="users-table"><thead><tr><th>Convocatoria</th><th>Período</th><th>Fechas</th><th>Participantes</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
-          {calls.data.items.map((call) => <tr key={call.id}><td><strong>{call.name}</strong><span className="user-id">{call.description ?? "Sin descripción"}</span></td><td>{call.academic_period}</td><td>{call.opens_on} — {call.closes_on}</td><td>{call.student_ids.length} estudiante(s)<span className="user-id">{call.vacancy_ids.length} vacante(s)</span></td><td><span className={`user-status ${call.status === "open" ? "is-active" : "is-inactive"}`}>{callStatusLabels[call.status]}</span></td><td>{call.status === "draft" && <><button className="text-button" onClick={() => startEdit(call)}>Editar</button><button className="text-button" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({ call, status: "open" })}>Publicar</button><button className="text-button" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({ call, status: "cancelled" })}>Cancelar</button></>}{call.status === "open" && <button className="text-button" disabled={changeStatus.isPending} onClick={() => { if (window.confirm(`¿Cancelar la convocatoria ${call.name}?`)) changeStatus.mutate({ call, status: "cancelled" }); }}>Cancelar</button>}</td></tr>)}
+        {calls.data.items.map((call) => <tr key={call.id}><td><strong>{call.name}</strong><span className="user-id">{call.description ?? "Sin descripción"}</span></td><td>{call.academic_period}</td><td>{call.opens_on} — {call.closes_on}</td><td>{call.student_ids.length} estudiante(s)<span className="user-id">{call.vacancy_ids.length} vacante(s)</span></td><td><span className={`user-status ${call.status === "open" ? "is-active" : "is-inactive"}`}>{callStatusLabels[call.status]}</span></td><td>{call.status === "draft" && <><button className="text-button" onClick={() => startEdit(call)}>Editar</button><button className="text-button" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({ call, status: "open" })}>Publicar</button><button className="text-button" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({ call, status: "cancelled" })}>Cancelar</button></>}{call.status === "open" && <button className="text-button" disabled={changeStatus.isPending} onClick={async () => { if (await confirm(`¿Cancelar la convocatoria ${call.name}?`)) changeStatus.mutate({ call, status: "cancelled" }); }}>Cancelar</button>}</td></tr>)}
         </tbody></table></div>}
       </div>
     </section>
