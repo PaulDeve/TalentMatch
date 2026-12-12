@@ -33,7 +33,7 @@ interface StudentCompetency {
   competency_code: string;
   competency_name: string;
   category: string;
-  score: number | null;
+  score: number | string | null;
   source: string;
   validation_status: "pending" | "verified" | "rejected";
   assessed_at: string | null;
@@ -222,7 +222,14 @@ export default function StudentsPage() {
   }
 
   function verifyCompetency(assessment: StudentCompetency) {
-    const score = assessment.score ?? Number(window.prompt("Ingrese la puntuación evaluada (0–100):"));
+    let score: number;
+    if (assessment.score === null) {
+      const input = window.prompt("Ingrese la puntuación evaluada (0–100):");
+      if (input === null) return;
+      score = Number(input);
+    } else {
+      score = Number(assessment.score);
+    }
     if (!Number.isFinite(score) || score < 0 || score > 100) {
       setError("La puntuación debe ser un valor entre 0 y 100.");
       return;
