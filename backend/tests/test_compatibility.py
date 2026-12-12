@@ -1,0 +1,49 @@
+from decimal import Decimal
+from types import SimpleNamespace
+
+from app.models.enums import ValidationStatus
+from app.services.compatibility import calculate_weighted_compatibility
+
+
+def _requirement(name: str, weight: str, minimum: str, group: str | None = None):
+    return SimpleNamespace(
+        competency_id=name,
+        competency=SimpleNamespace(name=name),
+        weight=Decimal(weight),
+        minimum_score=Decimal(minimum),
+        is_mandatory=True,
+        alternative_group=group,
+    )
+
+
+def test_weighted_compatibility_uses_shared_alternative_group_formula() -> None:
+    requirements = [
+        _requirement("Python", "0.5", "60"),
+        _requirement("SQL", "0.25", "70", "database"),
+        _requirement("Excel", "0.25", "70", "database"),
+    ]
+    assessments = {
+        "Python": (Decimal("80"), ValidationStatus.VERIFIED, True),
+        "SQL": (Decimal("90"), ValidationStatus.VERIFIED, True),
+    }
+
+    score, matched, missing, hard_fail, review_required = (
+        calculate_weighted_compatibility(requirements, assessments)
+    )
+
+    assert score == Decimal("85.00")
+    assert matched == ["Python", "SQL"]
+    assert missing == []
+    assert hard_fail is False
+    assert review_required is False
+
+
+def test_unverified_mandatory_competency_requires_review() -> None:
+    requirements = [_requirement("Python", "1", "60")]
+
+    _score, _matched, _missing, hard_fail, review_required = (
+        calculate_weighted_compatibility(requirements, {})
+    )
+
+    assert hard_fail is False
+    assert review_required is True
