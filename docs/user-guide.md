@@ -26,6 +26,33 @@ La página de inicio consulta indicadores reales según el rol: el personal univ
 
 Todas estas operaciones del módulo académico están restringidas a administradores y coordinadores tanto en API como en la interfaz. La documentación interactiva de la API está disponible en `/docs`.
 
+### Importar el registro de estudiantes
+
+Desde `backend`, el script `import_student_batch.py` valida e importa las hojas `cuentas`, `perfiles` y `competencias` de un Excel. Primero puede validarlo sin escribir datos:
+
+```powershell
+python import_student_batch.py --file ..\Registro_50_estudiantes_UNA_Puno.xlsx --dry-run
+```
+
+La importación activa únicamente los perfiles con estado `Regular`. Convierte promedios de la escala 0–20 a 0–100 y normaliza la modalidad a `onsite`, `hybrid` o `remote`. Para competencias, asigna 60 a `Básico` y 80 a `Intermedio`, conservando el estado de revisión indicado en la hoja. Estas puntuaciones son equivalencias operativas, no calificaciones oficiales.
+
+Para importar, la base PostgreSQL debe estar configurada y migrada. Genere contraseñas aleatorias distintas y guárdelas fuera del repositorio:
+
+```powershell
+python import_student_batch.py --file ..\Registro_50_estudiantes_UNA_Puno.xlsx --credentials-out C:\Users\TU_USUARIO\Documents\credenciales_estudiantes.csv
+```
+
+El archivo de credenciales contiene contraseñas iniciales en texto plano; compártalo de forma segura y elimínelo cuando ya no sea necesario. El script no sobrescribe cuentas, perfiles ni archivos de credenciales existentes.
+
+Para importar el archivo de empresas, primero deben existir los perfiles y cuentas estudiantiles. El importador crea las cuentas empresariales con contraseñas nuevas, registra las vacantes como abiertas y abre la convocatoria en la fecha actual; conserva el cierre indicado en el Excel. Convierte el promedio mínimo de 13.5 en escala 0–20 a 67.5 en escala 0–100. Los sitios web se guardan en la descripción de la empresa y las duraciones en meses se convierten a semanas de cuatro semanas por mes.
+
+```powershell
+python import_company_batch.py --file ..\TalentMatch_10_empresas_Puno.xlsx --students-file ..\Registro_50_estudiantes_UNA_Puno.xlsx --dry-run
+python import_company_batch.py --file ..\TalentMatch_10_empresas_Puno.xlsx --students-file ..\Registro_50_estudiantes_UNA_Puno.xlsx --credentials-out C:\Users\TU_USUARIO\Documents\credenciales_empresas.csv
+```
+
+Valide antes sin cambiar la base con `--dry-run`. La convocatoria incluye los perfiles `Regular` del registro de estudiantes y exige que cada uno tenga su cuenta de portal vinculada.
+
 ## Portal estudiantil
 
 - El administrador crea una cuenta con rol estudiante en Administración de usuarios y, desde el perfil académico correspondiente, vincula el correo de esa cuenta. No hay registro público; la cuenta debe estar activa y no puede estar asociada a otro perfil.
