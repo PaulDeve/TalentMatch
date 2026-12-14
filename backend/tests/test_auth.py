@@ -304,6 +304,14 @@ def test_recruitment_chat_requires_a_shared_active_application_and_participants(
     assert [item["content"] for item in company_thread.json()["messages"]] == [
         "Hola, quisiera conocer más sobre la vacante."
     ]
+    company_notifications = client.get(
+        "/api/notifications",
+        headers=company_headers,
+    )
+    assert any(
+        notification["title"] == "Nuevo mensaje de reclutamiento"
+        for notification in company_notifications.json()
+    )
 
     reply = client.post(
         thread_url,
@@ -316,6 +324,14 @@ def test_recruitment_chat_requires_a_shared_active_application_and_participants(
         "Estudiante 1 Chat",
         "Empresa Chat",
     ]
+    student_notifications = client.get(
+        "/api/notifications",
+        headers=student_headers[0],
+    )
+    assert any(
+        notification["title"] == "Nuevo mensaje de reclutamiento"
+        for notification in student_notifications.json()
+    )
 
     rejected = client.post(
         f"/api/recruitment/applications/{application.json()['id']}/decision",

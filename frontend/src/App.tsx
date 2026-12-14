@@ -309,7 +309,10 @@ function ApplicationShell() {
     queryKey: ["notifications"],
     enabled: Boolean(user),
     queryFn: async () => (await api.get<UserNotification[]>("/notifications")).data,
+    refetchInterval: 5000,
+    refetchIntervalInBackground: false,
   });
+  const unreadNotifications = notifications.data?.filter((notification) => !notification.is_read) ?? [];
   const markNotificationRead = useMutation({
     mutationFn: (notificationId: number) =>
       api.post(`/notifications/${notificationId}/read`),
@@ -424,18 +427,25 @@ function ApplicationShell() {
             <div className="profile-summary"><span className="profile-name">{user?.display_name}</span><span className="profile-role">{user?.roles.map((role) => roleLabels[role]).join(", ")}</span></div>
             <div className="notification-wrap">
               <button
-                className="icon-button"
+                className="icon-button notification-trigger"
                 onClick={() => setShowNotifications((value) => !value)}
-                aria-label="Notificaciones"
+                aria-label={unreadNotifications.length
+                  ? `Notificaciones, ${unreadNotifications.length} sin leer`
+                  : "Notificaciones"}
                 title="Notificaciones"
               >
                 <Bell size={16} />
+                {unreadNotifications.length > 0 && (
+                  <span className="notification-badge">
+                    {unreadNotifications.length > 9 ? "9+" : unreadNotifications.length}
+                  </span>
+                )}
               </button>
               {showNotifications && <div className="notification-panel">
                 <strong>Notificaciones</strong>
                 {notifications.isPending && <span>Cargando notificaciones…</span>}
-                {!notifications.isPending && notifications.data?.length === 0 && <span>No hay notificaciones pendientes.</span>}
-                {notifications.data?.filter((notification) => !notification.is_read).slice(0, 8).map((notification) => (
+                {!notifications.isPending && unreadNotifications.length === 0 && <span>No tienes notificaciones sin leer.</span>}
+                {unreadNotifications.slice(0, 8).map((notification) => (
                   <button
                     type="button"
                     className="notification-item"

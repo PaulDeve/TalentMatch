@@ -68,6 +68,8 @@ button:disabled { cursor: not-allowed; opacity: .65; }
 .profile-name { color: #e8e8eb; font-size: 10px; }
 .profile-role { color: #777780; font-size: 9px; }
 .icon-button { display: grid; width: 30px; height: 30px; place-items: center; border: 1px solid #35353b; border-radius: 5px; color: #a1a1aa; background: transparent; }
+.notification-trigger { position: relative; }
+.notification-badge { position: absolute; top: -5px; right: -5px; display: grid; min-width: 15px; height: 15px; place-items: center; padding: 0 3px; border: 1px solid #1b1b1f; border-radius: 9px; color: #fff; background: #d34e5e; font-size: 8px; line-height: 1; }
 .icon-button:hover { border-color: #514061; color: #c397eb; background: #211a28; }
 .environment-tag { padding: 5px 8px; border: 1px solid #35353b; border-radius: 4px; color: #a1a1aa; font-size: 9px; letter-spacing: .6px; }
 .topbar-avatar { display: grid; width: 28px; height: 28px; place-items: center; border: 1px solid #414147; border-radius: 50%; color: #d3d3d8; background: #252529; font-size: 9px; }
