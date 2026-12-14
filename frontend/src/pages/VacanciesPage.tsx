@@ -259,7 +259,25 @@ export default function VacanciesPage() {
           <div className="form-field"><label htmlFor="vacancy-area">Área profesional</label><input id="vacancy-area" {...register("professional_area")} />{errors.professional_area && <span className="field-error">{errors.professional_area.message}</span>}</div>
           <div className="form-field"><label htmlFor="vacancy-capacity">Capacidad</label><input id="vacancy-capacity" type="number" min="1" {...register("capacity")} />{errors.capacity && <span className="field-error">{errors.capacity.message}</span>}</div>
           <div className="form-field form-field-wide"><label htmlFor="vacancy-description">Descripción</label><textarea id="vacancy-description" {...register("description")} />{errors.description && <span className="field-error">{errors.description.message}</span>}</div>
-          <div className="form-field"><label htmlFor="vacancy-careers">Carreras aceptadas</label><select id="vacancy-careers" multiple size={4} {...register("career_ids")} aria-describedby="career-hint">{careers.data?.items.map((career) => <option key={career.id} value={career.id}>{career.name}</option>)}</select><span id="career-hint" className="form-hint">Use Ctrl o Cmd para seleccionar varias carreras.</span>{errors.career_ids && <span className="field-error">{errors.career_ids.message}</span>}</div>
+          <div className="form-field">
+            <label id="vacancy-careers-label">Carreras aceptadas</label>
+            <div
+              className="career-checkbox-list"
+              role="group"
+              aria-labelledby="vacancy-careers-label"
+              aria-describedby="career-hint"
+              aria-invalid={Boolean(errors.career_ids)}
+            >
+              {careers.data?.items.map((career) => (
+                <label className="checkbox-field career-checkbox" key={career.id}>
+                  <input type="checkbox" value={career.id} {...register("career_ids")} />
+                  <span>{career.name}</span>
+                </label>
+              ))}
+            </div>
+            <span id="career-hint" className="form-hint">Marca una o varias carreras para esta vacante.</span>
+            {errors.career_ids && <span className="field-error">{errors.career_ids.message}</span>}
+          </div>
           <div className="form-field"><label htmlFor="vacancy-semester">Semestre mínimo</label><input id="vacancy-semester" type="number" min="1" {...register("minimum_semester")} /><label htmlFor="vacancy-average">Promedio mínimo</label><input id="vacancy-average" type="number" min="0" max="100" step="0.01" {...register("minimum_average")} /></div>
           <div className="form-field"><label htmlFor="vacancy-modality">Modalidad</label><select id="vacancy-modality" {...register("modality")}><option value="">Sin preferencia</option><option value="onsite">Presencial</option><option value="hybrid">Híbrida</option><option value="remote">Remota</option></select><label htmlFor="vacancy-schedule">Horario</label><input id="vacancy-schedule" {...register("schedule")} /></div>
           <div className="form-field"><label htmlFor="vacancy-duration">Duración (semanas)</label><input id="vacancy-duration" type="number" min="1" {...register("duration_weeks")} /><label className="checkbox-field"><input type="checkbox" {...register("experience_required")} /> Requiere experiencia previa</label></div>

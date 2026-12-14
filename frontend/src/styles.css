@@ -183,6 +183,12 @@ input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus
 .checkbox-field input[type="checkbox"]:checked { border-color: #a369d7; background: #7843ba; }
 .checkbox-field input[type="checkbox"]:checked::before { transform: rotate(-45deg) scale(1); }
 .checkbox-field input[type="checkbox"]:focus-visible { outline: 2px solid #a369d7; outline-offset: 2px; }
+.career-checkbox-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 2px 8px; max-height: 192px; overflow-y: auto; padding: 8px; border: 1px solid #39393f; border-radius: 5px; background: #151518; }
+.career-checkbox { min-width: 0; min-height: 30px; padding: 5px 6px; border-radius: 4px; cursor: pointer; }
+.career-checkbox:hover { background: #232227; }
+.career-checkbox span { overflow-wrap: anywhere; line-height: 1.4; }
+.career-checkbox input[type="checkbox"] { cursor: pointer; }
+.career-checkbox-list + .form-hint { margin-top: 0; }
 .vacancy-subsection { display: grid; gap: 12px; margin-top: 20px; padding-top: 17px; border-top: 1px solid #303035; }
 .subsection-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .subsection-heading h4 { margin: 0; color: #e8e8eb; font-size: 12px; font-weight: 500; }
