@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,14 @@ from app.services.compatibility import calculate_student_vacancy_match
 
 ACTIVE_APPLICATION_STATUSES = {"PENDIENTE", "EN_REVISION", "ACEPTADA_EMPRESA"}
 ACTIVE_INVITATION_STATUSES = {"ENVIADA", "PENDIENTE_RESPUESTA", "ACEPTADA_ESTUDIANTE"}
+
+
+def _locked_vacancy_statement(vacancy_id: int) -> Select[tuple[Vacancy]]:
+    return (
+        select(Vacancy)
+        .where(Vacancy.id == vacancy_id)
+        .with_for_update(of=Vacancy)
+    )
 
 
 def _forbidden(entity: str = "Recurso") -> HTTPException:
@@ -57,7 +65,7 @@ def _require_company_vacancy(db: Session, actor: User, vacancy_id: int) -> Vacan
     university_staff = actor_roles.intersection({UserRole.ADMIN, UserRole.COORDINATOR})
     if not university_staff:
         _require_company_actor(db, actor)
-    vacancy = db.scalar(select(Vacancy).where(Vacancy.id == vacancy_id).with_for_update())
+    vacancy = db.scalar(_locked_vacancy_statement(vacancy_id))
     if vacancy is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Oportunidad no encontrada.")
     if university_staff:
@@ -405,9 +413,7 @@ def recommend_students(db: Session, actor: User, vacancy_id: int) -> list[dict]:
 
 def apply_to_vacancy(db: Session, actor: User, vacancy_id: int, cover_letter: str | None) -> RecruitmentApplication:
     student = _student_for_actor(db, actor)
-    vacancy = db.scalar(
-        select(Vacancy).where(Vacancy.id == vacancy_id).with_for_update()
-    )
+    vacancy = db.scalar(_locked_vacancy_statement(vacancy_id))
     if vacancy is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Oportunidad no encontrada.")
     if vacancy.status != VacancyStatus.OPEN:
@@ -544,7 +550,7 @@ def decide_application(
     application = db.get(RecruitmentApplication, application_id)
     if application is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Postulación no encontrada.")
-    vacancy = db.scalar(select(Vacancy).where(Vacancy.id == application.vacancy_id).with_for_update())
+    vacancy = db.scalar(_locked_vacancy_statement(application.vacancy_id))
     if vacancy is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Oportunidad no encontrada.")
     application = db.scalar(
@@ -562,9 +568,7 @@ def decide_application(
     if status_value not in {"ACEPTADA_EMPRESA", "RECHAZADA_EMPRESA"}:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Estado empresarial inválido.")
 
-    vacancy = db.scalar(
-        select(Vacancy).where(Vacancy.id == application.vacancy_id).with_for_update()
-    )
+    vacancy = db.scalar(_locked_vacancy_statement(application.vacancy_id))
     if vacancy is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Oportunidad no encontrada.")
     if status_value == "ACEPTADA_EMPRESA":
@@ -851,7 +855,7 @@ def confirm_invitation_linkage(db: Session, actor: User, invitation_id: int, not
         raise _forbidden("invitación")
     if invitation.status != "ACEPTADA_ESTUDIANTE":
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La invitación todavía no fue aceptada por el estudiante.")
-    vacancy = db.scalar(select(Vacancy).where(Vacancy.id == invitation.vacancy_id).with_for_update())
+    vacancy = db.scalar(_locked_vacancy_statement(invitation.vacancy_id))
     if vacancy is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Oportunidad no encontrada.")
     if vacancy.status != VacancyStatus.OPEN or not vacancy.company.is_active:
@@ -900,9 +904,7 @@ def respond_application_linkage(
     linkage = db.get(RecruitmentLinkage, linkage_id)
     if linkage is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Vinculación no encontrada.")
-    vacancy = db.scalar(
-        select(Vacancy).where(Vacancy.id == linkage.vacancy_id).with_for_update()
-    )
+    vacancy = db.scalar(_locked_vacancy_statement(linkage.vacancy_id))
     if vacancy is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Oportunidad no encontrada.")
     linkage = db.scalar(

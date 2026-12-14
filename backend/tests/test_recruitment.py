@@ -3,6 +3,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi import HTTPException
 from sqlalchemy import create_engine, event
+from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import Session
 
 from app.database.base import Base
@@ -32,6 +33,14 @@ from app.services.student_portal import (
     update_student_competency,
     update_student_profile,
 )
+
+
+def test_locked_vacancy_query_targets_vacancy_table_on_postgres() -> None:
+    statement = recruitment._locked_vacancy_statement(2)
+    compiled = str(statement.compile(dialect=postgresql.dialect()))
+
+    assert "LEFT OUTER JOIN companies AS companies_1" in compiled
+    assert "FOR UPDATE OF vacancies" in compiled
 
 
 @pytest.fixture
