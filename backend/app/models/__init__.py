@@ -33,6 +33,7 @@ from app.models.recruitment import (
     RecruitmentApplication,
     RecruitmentInvitation,
     RecruitmentLinkage,
+    RecruitmentMessage,
     RecruitmentStateHistory,
 )
 
@@ -59,6 +60,7 @@ __all__ = [
     "RecruitmentApplication",
     "RecruitmentInvitation",
     "RecruitmentLinkage",
+    "RecruitmentMessage",
     "RecruitmentStateHistory",
     "Role",
     "Scenario",

@@ -11,6 +11,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    func,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -129,6 +130,35 @@ class RecruitmentStateHistory(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL")
     )
     notes: Mapped[str | None] = mapped_column(Text)
+
+
+class RecruitmentMessage(Base):
+    __tablename__ = "recruitment_messages"
+    __table_args__ = (
+        CheckConstraint("length(trim(content)) > 0", name="ck_recruitment_message_not_empty"),
+        Index(
+            "ix_recruitment_messages_thread_created",
+            "vacancy_id",
+            "student_id",
+            "created_at",
+            "id",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    vacancy_id: Mapped[int] = mapped_column(
+        ForeignKey("vacancies.id", ondelete="CASCADE"), nullable=False
+    )
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("students.id", ondelete="CASCADE"), nullable=False
+    )
+    sender_user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.current_timestamp()
+    )
 
 
 class AcademicVerification(TimestampMixin, Base):

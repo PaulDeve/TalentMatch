@@ -78,6 +78,7 @@ Las empresas pueden reclutar desde oportunidades publicadas sin crear una convoc
 - `POST /api/recruitment/invitations/{id}/decision`: el estudiante acepta o rechaza. Si acepta, la empresa debe completar la confirmación con `POST /api/recruitment/invitations/{id}/confirm`.
 - `POST /api/recruitment/invitations/{id}/cancel`: la empresa puede cancelar mientras no haya vinculación confirmada.
 - `GET /api/recruitment/linkages`: lista vinculaciones según el rol y ámbito del usuario.
+- `GET/POST /api/recruitment/chat/{vacancy_id}/{student_id}`: el estudiante asociado y los usuarios de la empresa de esa vacante pueden leer y enviar mensajes si existe una postulación o invitación. Solo se puede enviar mientras alguno de esos procesos siga activo; el historial queda disponible para las partes después del cierre. Administración no tiene acceso al chat.
 
 Las decisiones y transiciones se guardan en `recruitment_state_history`; los avisos se registran en las notificaciones internas del usuario. La confirmación bloquea la fila de la oportunidad y comprueba las plazas reservadas dentro de la transacción. Invitaciones pendientes y vinculaciones pendientes/confirmadas reservan cupos; una oportunidad llena no acepta postulaciones ni nuevas invitaciones. Los registros terminales pueden conservarse y el par estudiante-oportunidad puede iniciar un nuevo proceso; no se permite duplicar procesos activos ni vinculaciones.
 
@@ -86,6 +87,8 @@ La puntuación de competencias es calculada por una única función compartida p
 La migración `f83d9a1c6b42` elimina las restricciones únicas históricas por par de postulaciones e invitaciones para permitir nuevos procesos tras estados terminales. No elimina ni modifica filas existentes; los índices por estudiante/vacante/estado y la validación transaccional del servicio se mantienen. La restricción única de vinculaciones por par se conserva. El downgrade vuelve a crear las restricciones anteriores y puede fallar si ya existen varios registros históricos para el mismo par; antes de revertir, respalde y reconcilie esos datos.
 
 La migración `e4b7f2a9c613` añade el resumen profesional del estudiante y la fecha de publicación de oportunidades. Es aditiva; rellena `published_at` de oportunidades abiertas existentes con su `updated_at` y no elimina perfiles ni vacantes.
+
+La migración `b6c71a9e3d42` añade mensajes privados asociados a una vacante y un estudiante; las partes se autorizan según la empresa y las postulaciones/invitaciones existentes.
 
 ## Convocatorias
 

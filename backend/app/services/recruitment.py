@@ -18,6 +18,7 @@ from app.models.recruitment import (
     RecruitmentApplication,
     RecruitmentInvitation,
     RecruitmentLinkage,
+    RecruitmentMessage,
     RecruitmentStateHistory,
 )
 from app.services.compatibility import calculate_student_vacancy_match
@@ -91,6 +92,175 @@ def _history(
 
 def _notify(db: Session, user_id: int, title: str, message: str) -> None:
     db.add(Notification(user_id=user_id, title=title[:180], message=message[:1000]))
+
+
+def _chat_access(
+    db: Session,
+    actor: User,
+    vacancy_id: int,
+    student_id: int,
+) -> tuple[Vacancy, Student, bool]:
+    vacancy = db.get(Vacancy, vacancy_id)
+    student = db.get(Student, student_id)
+    if vacancy is None or student is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversación no encontrada.")
+
+    roles = {role.name for role in actor.roles}
+    is_student = UserRole.STUDENT in roles and student.user_id == actor.id
+    is_company = (
+        UserRole.COMPANY in roles
+        and vacancy.company_id in set(_company_ids_for_actor(db, actor))
+    )
+    if not (is_student or is_company):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Conversación no encontrada.")
+    if student.user_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="El estudiante todavía no tiene una cuenta para participar en el chat.",
+        )
+
+    application_exists = db.scalar(
+        select(RecruitmentApplication.id)
+        .where(
+            RecruitmentApplication.vacancy_id == vacancy_id,
+            RecruitmentApplication.student_id == student_id,
+        )
+        .limit(1)
+    ) is not None
+    invitation_exists = db.scalar(
+        select(RecruitmentInvitation.id)
+        .where(
+            RecruitmentInvitation.vacancy_id == vacancy_id,
+            RecruitmentInvitation.student_id == student_id,
+            RecruitmentInvitation.company_id == vacancy.company_id,
+        )
+        .limit(1)
+    ) is not None
+    if not application_exists and not invitation_exists:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El chat se habilita cuando existe una postulación o invitación.",
+        )
+
+    active_application = db.scalar(
+        select(RecruitmentApplication.id)
+        .where(
+            RecruitmentApplication.vacancy_id == vacancy_id,
+            RecruitmentApplication.student_id == student_id,
+            RecruitmentApplication.status.in_(ACTIVE_APPLICATION_STATUSES),
+        )
+        .limit(1)
+    ) is not None
+    active_invitation = db.scalar(
+        select(RecruitmentInvitation.id)
+        .where(
+            RecruitmentInvitation.vacancy_id == vacancy_id,
+            RecruitmentInvitation.student_id == student_id,
+            RecruitmentInvitation.company_id == vacancy.company_id,
+            RecruitmentInvitation.status.in_(ACTIVE_INVITATION_STATUSES),
+        )
+        .limit(1)
+    ) is not None
+    return vacancy, student, active_application or active_invitation
+
+
+def _chat_message_response(db: Session, message: RecruitmentMessage) -> dict:
+    sender_name = db.scalar(
+        select(User.display_name).where(User.id == message.sender_user_id)
+    )
+    return {
+        "id": message.id,
+        "vacancy_id": message.vacancy_id,
+        "student_id": message.student_id,
+        "sender_user_id": message.sender_user_id,
+        "sender_name": sender_name or "Usuario",
+        "content": message.content,
+        "created_at": message.created_at,
+    }
+
+
+def get_chat_thread(
+    db: Session,
+    actor: User,
+    vacancy_id: int,
+    student_id: int,
+) -> dict:
+    _vacancy, _student, can_send = _chat_access(db, actor, vacancy_id, student_id)
+    rows = db.execute(
+        select(RecruitmentMessage, User.display_name)
+        .join(User, User.id == RecruitmentMessage.sender_user_id)
+        .where(
+            RecruitmentMessage.vacancy_id == vacancy_id,
+            RecruitmentMessage.student_id == student_id,
+        )
+        .order_by(
+            RecruitmentMessage.created_at.desc(),
+            RecruitmentMessage.id.desc(),
+        )
+        .limit(100)
+    ).all()
+    messages = [
+        {
+            "id": message.id,
+            "vacancy_id": message.vacancy_id,
+            "student_id": message.student_id,
+            "sender_user_id": message.sender_user_id,
+            "sender_name": sender_name,
+            "content": message.content,
+            "created_at": message.created_at,
+        }
+        for message, sender_name in reversed(rows)
+    ]
+    return {
+        "vacancy_id": vacancy_id,
+        "student_id": student_id,
+        "can_send": can_send,
+        "messages": messages,
+    }
+
+
+def send_chat_message(
+    db: Session,
+    actor: User,
+    vacancy_id: int,
+    student_id: int,
+    content: str,
+) -> dict:
+    vacancy, student, can_send = _chat_access(db, actor, vacancy_id, student_id)
+    if not can_send:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La conversación está cerrada y ya no acepta mensajes.",
+        )
+
+    message = RecruitmentMessage(
+        vacancy_id=vacancy_id,
+        student_id=student_id,
+        sender_user_id=actor.id,
+        content=content,
+    )
+    db.add(message)
+    if student.user_id == actor.id:
+        recipient_ids = list(
+            db.scalars(
+                select(CompanyUser.user_id).where(
+                    CompanyUser.company_id == vacancy.company_id
+                )
+            )
+        )
+    else:
+        recipient_ids = [student.user_id]
+    for recipient_id in recipient_ids:
+        _notify(
+            db,
+            recipient_id,
+            "Nuevo mensaje de reclutamiento",
+            f"Hay un nuevo mensaje sobre la oportunidad {vacancy.title}.",
+        )
+    db.commit()
+    db.refresh(message)
+    response = _chat_message_response(db, message)
+    return response
 
 
 def _confirmed_count(db: Session, vacancy_id: int) -> int:

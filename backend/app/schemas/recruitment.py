@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.schemas.academic import AcademicRequest
 
@@ -31,6 +31,34 @@ class InvitationDecision(AcademicRequest):
 class LinkageDecision(AcademicRequest):
     status: Literal["ACEPTADA_ESTUDIANTE", "RECHAZADA_ESTUDIANTE"]
     notes: str | None = Field(default=None, max_length=4000)
+
+
+class RecruitmentChatMessageCreate(AcademicRequest):
+    content: str = Field(min_length=1, max_length=4000)
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def strip_message(cls, value: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError("El mensaje no puede estar vacío.")
+        return value.strip()
+
+
+class RecruitmentChatMessageResponse(AcademicRequest):
+    id: int
+    vacancy_id: int
+    student_id: int
+    sender_user_id: int
+    sender_name: str
+    content: str
+    created_at: datetime
+
+
+class RecruitmentChatThreadResponse(AcademicRequest):
+    vacancy_id: int
+    student_id: int
+    can_send: bool
+    messages: list[RecruitmentChatMessageResponse]
 
 
 class VacancyRecommendation(AcademicRequest):

@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { useAuth } from "../auth/AuthContext";
 import { useDialogs } from "../components/Dialogs";
+import RecruitmentChat from "../components/RecruitmentChat";
 import { api, getApiErrorMessage } from "../services/api";
 
 interface Opportunity {
@@ -112,6 +113,7 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
           : view === "linkages" ? "linkages"
             : "opportunities",
   );
+  const [openChat, setOpenChat] = useState<{ vacancyId: number; studentId: number } | null>(null);
   const [vacancyId, setVacancyId] = useState("");
   const [actionError, setActionError] = useState<string | null>(null);
   const [opportunitySearch, setOpportunitySearch] = useState("");
@@ -480,6 +482,32 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
                 </div>
               )}
               {application.company_note && <p>{application.company_note}</p>}
+              {(isStudent || isCompany) && (
+                <>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    aria-expanded={openChat?.vacancyId === application.vacancy_id && openChat.studentId === application.student_id}
+                    onClick={() => setOpenChat((current) => (
+                      current?.vacancyId === application.vacancy_id
+                        && current.studentId === application.student_id
+                        ? null
+                        : { vacancyId: application.vacancy_id, studentId: application.student_id }
+                    ))}
+                  >
+                    {openChat?.vacancyId === application.vacancy_id && openChat.studentId === application.student_id
+                      ? "Cerrar chat"
+                      : "Abrir chat"}
+                  </button>
+                  {openChat?.vacancyId === application.vacancy_id && openChat.studentId === application.student_id && (
+                    <RecruitmentChat
+                      vacancyId={application.vacancy_id}
+                      studentId={application.student_id}
+                      onClose={() => setOpenChat(null)}
+                    />
+                  )}
+                </>
+              )}
             </article>
           ))}
         </div>
@@ -526,6 +554,32 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
               {isCompany && invitation.status === "ACEPTADA_ESTUDIANTE"
                 && !linkages.data?.some((linkage) => linkage.invitation_id === invitation.id && linkage.status === "CONFIRMADA") && (
                 <button className="primary-button compact-button" onClick={() => confirmInvitation.mutate(invitation.id)}>Confirmar vinculación</button>
+              )}
+              {(isStudent || isCompany) && (
+                <>
+                  <button
+                    className="secondary-button"
+                    type="button"
+                    aria-expanded={openChat?.vacancyId === invitation.vacancy_id && openChat.studentId === invitation.student_id}
+                    onClick={() => setOpenChat((current) => (
+                      current?.vacancyId === invitation.vacancy_id
+                        && current.studentId === invitation.student_id
+                        ? null
+                        : { vacancyId: invitation.vacancy_id, studentId: invitation.student_id }
+                    ))}
+                  >
+                    {openChat?.vacancyId === invitation.vacancy_id && openChat.studentId === invitation.student_id
+                      ? "Cerrar chat"
+                      : "Abrir chat"}
+                  </button>
+                  {openChat?.vacancyId === invitation.vacancy_id && openChat.studentId === invitation.student_id && (
+                    <RecruitmentChat
+                      vacancyId={invitation.vacancy_id}
+                      studentId={invitation.student_id}
+                      onClose={() => setOpenChat(null)}
+                    />
+                  )}
+                </>
               )}
             </article>
           ))}

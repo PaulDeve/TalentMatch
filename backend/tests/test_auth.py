@@ -176,6 +176,189 @@ def test_public_company_registration_creates_private_company_membership(auth_cli
     assert client.get("/api/admin/users", headers=headers).status_code == 403
 
 
+def test_recruitment_chat_requires_a_shared_active_application_and_participants(
+    auth_client,
+) -> None:
+    client, _engine = auth_client
+    admin_headers = _login(client, "admin@example.edu")
+    career = client.post(
+        "/api/careers",
+        headers=admin_headers,
+        json={"code": "CHAT-CAREER", "name": "Carrera con chat"},
+    )
+    competency = client.post(
+        "/api/competencies",
+        headers=admin_headers,
+        json={
+            "code": "CHAT-COMPETENCY",
+            "name": "Comunicación",
+            "category": "other",
+        },
+    )
+    assert career.status_code == 201
+    assert competency.status_code == 201
+
+    company_registration = client.post(
+        "/api/auth/register/company",
+        json={
+            "email": "chat.company@example.com",
+            "password": "company-password-2026",
+            "display_name": "Empresa Chat",
+            "company": {"commercial_name": "Empresa Chat"},
+        },
+    )
+    student_registrations = [
+        client.post(
+            "/api/auth/register/student",
+            json={
+                "email": f"chat.student{index}@example.edu",
+                "password": "student-password-2026",
+                "first_name": f"Estudiante {index}",
+                "last_name": "Chat",
+                "career_id": career.json()["id"],
+                "semester": 4,
+            },
+        )
+        for index in (1, 2)
+    ]
+    assert company_registration.status_code == 201
+    assert all(response.status_code == 201 for response in student_registrations)
+    company_headers = {
+        "Authorization": f"Bearer {company_registration.json()['access_token']}"
+    }
+    student_headers = [
+        {"Authorization": f"Bearer {response.json()['access_token']}"}
+        for response in student_registrations
+    ]
+    student_profiles = [
+        client.get("/api/portal/student", headers=headers).json()["profile"]
+        for headers in student_headers
+    ]
+
+    company = client.get("/api/companies", headers=company_headers).json()["items"][0]
+    vacancy = client.post(
+        "/api/vacancies",
+        headers=company_headers,
+        json={
+            "company_id": company["id"],
+            "title": "Vacante con chat",
+            "professional_area": "Tecnologia",
+            "description": "Oportunidad para probar el chat.",
+            "capacity": 2,
+            "career_ids": [career.json()["id"]],
+            "competencies": [
+                {
+                    "competency_id": competency.json()["id"],
+                    "minimum_score": 0,
+                    "weight_percent": 100,
+                    "is_mandatory": True,
+                }
+            ],
+        },
+    )
+    assert vacancy.status_code == 201
+    published = client.patch(
+        f"/api/vacancies/{vacancy.json()['id']}",
+        headers=company_headers,
+        json={"status": "open"},
+    )
+    assert published.status_code == 200
+    thread_url = (
+        f"/api/recruitment/chat/{vacancy.json()['id']}/"
+        f"{student_profiles[0]['id']}"
+    )
+
+    unavailable_before_application = client.get(
+        thread_url,
+        headers=student_headers[0],
+    )
+    assert unavailable_before_application.status_code == 404
+    application = client.post(
+        f"/api/recruitment/vacancies/{vacancy.json()['id']}/applications",
+        headers=student_headers[0],
+        json={"cover_letter": "Me interesa la vacante."},
+    )
+    assert application.status_code == 200
+
+    unrelated_student = client.get(thread_url, headers=student_headers[1])
+    admin_cannot_access = client.get(thread_url, headers=admin_headers)
+    assert unrelated_student.status_code == 404
+    assert admin_cannot_access.status_code == 403
+
+    first_message = client.post(
+        thread_url,
+        headers=student_headers[0],
+        json={"content": "   "},
+    )
+    assert first_message.status_code == 422
+    first_message = client.post(
+        thread_url,
+        headers=student_headers[0],
+        json={"content": "Hola, quisiera conocer más sobre la vacante."},
+    )
+    assert first_message.status_code == 201
+    assert first_message.json()["sender_name"] == "Estudiante 1 Chat"
+    company_thread = client.get(thread_url, headers=company_headers)
+    assert company_thread.status_code == 200
+    assert company_thread.json()["can_send"] is True
+    assert [item["content"] for item in company_thread.json()["messages"]] == [
+        "Hola, quisiera conocer más sobre la vacante."
+    ]
+
+    reply = client.post(
+        thread_url,
+        headers=company_headers,
+        json={"content": "Hola, con gusto te comparto los detalles."},
+    )
+    assert reply.status_code == 201
+    student_thread = client.get(thread_url, headers=student_headers[0])
+    assert [item["sender_name"] for item in student_thread.json()["messages"]] == [
+        "Estudiante 1 Chat",
+        "Empresa Chat",
+    ]
+
+    rejected = client.post(
+        f"/api/recruitment/applications/{application.json()['id']}/decision",
+        headers=company_headers,
+        json={"status": "RECHAZADA_EMPRESA", "notes": "Vacante cerrada."},
+    )
+    assert rejected.status_code == 200
+    closed_thread = client.get(thread_url, headers=company_headers)
+    assert closed_thread.json()["can_send"] is False
+    closed_message = client.post(
+        thread_url,
+        headers=student_headers[0],
+        json={"content": "¿Puedo enviar otro mensaje?"},
+    )
+    assert closed_message.status_code == 409
+
+    invitation = client.post(
+        f"/api/recruitment/vacancies/{vacancy.json()['id']}/invitations",
+        headers=company_headers,
+        json={"student_id": student_profiles[1]["id"]},
+    )
+    assert invitation.status_code == 200
+    invitation_thread_url = (
+        f"/api/recruitment/chat/{vacancy.json()['id']}/"
+        f"{student_profiles[1]['id']}"
+    )
+    invitation_message = client.post(
+        invitation_thread_url,
+        headers=company_headers,
+        json={"content": "Nos interesa tu perfil para esta oportunidad."},
+    )
+    assert invitation_message.status_code == 201
+    invited_student_thread = client.get(
+        invitation_thread_url,
+        headers=student_headers[1],
+    )
+    assert invited_student_thread.status_code == 200
+    assert invited_student_thread.json()["can_send"] is True
+    assert invited_student_thread.json()["messages"][0]["content"] == (
+        "Nos interesa tu perfil para esta oportunidad."
+    )
+
+
 def test_public_accounts_get_provisional_matching_without_staff_review(auth_client) -> None:
     client, engine = auth_client
     with Session(engine) as db:

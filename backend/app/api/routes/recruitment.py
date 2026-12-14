@@ -13,11 +13,52 @@ from app.schemas.recruitment import (
     InvitationResponse,
     LinkageDecision,
     LinkageResponse,
+    RecruitmentChatMessageCreate,
+    RecruitmentChatMessageResponse,
+    RecruitmentChatThreadResponse,
 )
 from app.security.dependencies import require_roles
 from app.services import recruitment
 
 router = APIRouter()
+
+
+@router.get(
+    "/recruitment/chat/{vacancy_id}/{student_id}",
+    response_model=RecruitmentChatThreadResponse,
+)
+def read_chat_thread(
+    vacancy_id: int,
+    student_id: int,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(UserRole.COMPANY, UserRole.STUDENT)),
+) -> RecruitmentChatThreadResponse:
+    return RecruitmentChatThreadResponse.model_validate(
+        recruitment.get_chat_thread(db, actor, vacancy_id, student_id)
+    )
+
+
+@router.post(
+    "/recruitment/chat/{vacancy_id}/{student_id}",
+    response_model=RecruitmentChatMessageResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def send_chat_message(
+    vacancy_id: int,
+    student_id: int,
+    payload: RecruitmentChatMessageCreate,
+    db: Session = Depends(get_db),
+    actor: User = Depends(require_roles(UserRole.COMPANY, UserRole.STUDENT)),
+) -> RecruitmentChatMessageResponse:
+    return RecruitmentChatMessageResponse.model_validate(
+        recruitment.send_chat_message(
+            db,
+            actor,
+            vacancy_id,
+            student_id,
+            payload.content,
+        )
+    )
 
 
 @router.get("/recruitment/opportunities")
