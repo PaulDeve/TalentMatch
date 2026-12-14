@@ -34,7 +34,7 @@ Desde `backend`, el script `import_student_batch.py` valida e importa las hojas 
 python import_student_batch.py --file ..\Registro_50_estudiantes_UNA_Puno.xlsx --dry-run
 ```
 
-La importación activa únicamente los perfiles con estado `Regular`. Convierte promedios de la escala 0–20 a 0–100 y normaliza la modalidad a `onsite`, `hybrid` o `remote`. Para competencias, asigna 60 a `Básico` y 80 a `Intermedio`, conservando el estado de revisión indicado en la hoja. Estas puntuaciones son equivalencias operativas, no calificaciones oficiales.
+La importación activa únicamente los perfiles con estado `Regular`. Convierte promedios de la escala 0–20 a 0–100 y normaliza la modalidad a `onsite`, `hybrid` o `remote`. Para competencias, asigna 60 a `Básico` y 80 a `Intermedio`, conservando el estado de revisión indicado en la hoja. Estas puntuaciones son equivalencias operativas, no calificaciones oficiales. En el portal estudiantil pueden aportar a un porcentaje provisional mientras estén pendientes; no aparecen como competencias verificadas ni sustituyen la revisión de evidencias. El matching institucional solo puntúa competencias verificadas con evidencia.
 
 Para importar, la base PostgreSQL debe estar configurada y migrada. Genere contraseñas aleatorias distintas y guárdelas fuera del repositorio:
 

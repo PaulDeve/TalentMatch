@@ -445,10 +445,10 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
                 <div className="matching-metric"><span>Compatibilidad</span><strong>{opportunity.compatibility_score?.toFixed(2) ?? "—"} %</strong></div>
                 <div className="matching-metric"><span>Plazas disponibles</span><strong>{opportunity.available_capacity}</strong></div>
               </div>
-              {opportunity.provisional && <p className="form-hint">Puntaje provisional: incluye competencias declaradas que aún no están verificadas.</p>}
+              {opportunity.provisional && <p className="form-hint">Puntaje provisional: incluye puntuaciones de competencias que aún no están verificadas.</p>}
               <p className="form-hint">{opportunity.reasons.join(" ")}</p>
               {opportunity.matched.length > 0 && <p className="form-hint">Competencias coincidentes: {opportunity.matched.join(", ")}</p>}
-              {opportunity.missing.length > 0 && <p className="form-hint">Competencias faltantes: {opportunity.missing.join(", ")}</p>}
+              {opportunity.missing.length > 0 && <p className="form-hint">Competencias no verificadas o que no alcanzan el mínimo: {opportunity.missing.join(", ")}</p>}
               <button
                 className="primary-button compact-button"
                 disabled={apply.isPending || opportunity.available_capacity <= 0}

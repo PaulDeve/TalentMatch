@@ -74,6 +74,55 @@ def test_student_self_report_contributes_only_to_provisional_compatibility() -> 
     assert provisional is True
 
 
+def test_operational_level_equivalence_contributes_provisionally() -> None:
+    requirements = [
+        _requirement("Python", "0.5", "60"),
+        _requirement("SQL", "0.25", "60", "database"),
+        _requirement("Excel", "0.25", "60", "database"),
+    ]
+    assessments = {
+        "Python": (
+            Decimal("80"),
+            ValidationStatus.PENDING,
+            False,
+            "Equivalencia operativa por nivel",
+        ),
+        "SQL": (
+            Decimal("60"),
+            ValidationStatus.PENDING,
+            False,
+            "Equivalencia operativa por nivel",
+        ),
+    }
+
+    score, matched, missing, hard_fail, review_required, provisional = (
+        calculate_weighted_compatibility(requirements, assessments)
+    )
+
+    assert score == Decimal("70.00")
+    assert matched == []
+    assert missing == ["Python", "SQL", "Excel"]
+    assert hard_fail is False
+    assert review_required is True
+    assert provisional is True
+
+
+def test_pending_score_without_source_metadata_remains_unverified() -> None:
+    requirements = [_requirement("Python", "1", "60")]
+    assessments = {
+        "Python": (Decimal("85"), ValidationStatus.PENDING, False),
+    }
+
+    score, _matched, _missing, hard_fail, review_required, provisional = (
+        calculate_weighted_compatibility(requirements, assessments)
+    )
+
+    assert score == Decimal("0.00")
+    assert hard_fail is False
+    assert review_required is True
+    assert provisional is False
+
+
 def test_other_pending_assessments_do_not_influence_provisional_score() -> None:
     requirements = [_requirement("Python", "1", "60")]
     assessments = {

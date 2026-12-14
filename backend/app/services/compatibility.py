@@ -15,6 +15,9 @@ from app.models.participation import (
 
 ZERO = Decimal("0")
 HUNDRED = Decimal("100")
+PROVISIONAL_SOURCES = frozenset(
+    {"student_self_report", "Equivalencia operativa por nivel"}
+)
 
 
 def calculate_weighted_compatibility(
@@ -46,11 +49,11 @@ def calculate_weighted_compatibility(
             and assessment[0] is not None
             and assessment[2]
         )
-        self_reported = (
+        provisional_assessment = (
             assessment is not None
             and assessment[0] is not None
             and assessment[1] == ValidationStatus.PENDING
-            and assessment[-1] == "student_self_report"
+            and assessment[-1] in PROVISIONAL_SOURCES
         )
         if requirement.alternative_group:
             grouped.setdefault(requirement.alternative_group, []).append(requirement)
@@ -65,7 +68,7 @@ def calculate_weighted_compatibility(
                 if requirement.is_mandatory:
                     hard_fail = True
         else:
-            if self_reported:
+            if provisional_assessment:
                 weighted_score += assessment[0] * requirement.weight
                 provisional = True
             if requirement.is_mandatory:
@@ -94,7 +97,7 @@ def calculate_weighted_compatibility(
                 assessment is not None
                 and assessment[1] == ValidationStatus.PENDING
                 and assessment[0] is not None
-                and assessment[-1] == "student_self_report"
+                and assessment[-1] in PROVISIONAL_SOURCES
             ):
                 provisional_scores.append((requirement, assessment[0]))
         if not passing and provisional_scores:
@@ -259,8 +262,8 @@ def calculate_student_vacancy_match(
         reasons.append("No cumple al menos un requisito obligatoria o académico.")
     if provisional:
         reasons.append(
-            "La compatibilidad es provisional y se basa en competencias declaradas "
-            "por el estudiante que todavía no están verificadas."
+            "La compatibilidad es provisional porque algunas competencias todavía "
+            "no están verificadas."
         )
 
     return {
