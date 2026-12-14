@@ -133,8 +133,10 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
   });
   const applications = useQuery({
     queryKey: ["recruitment", "applications"],
-    enabled: isStudent || isCompany || isAdmin,
+    enabled: (isStudent || isCompany || isAdmin) && tab === "applications",
     queryFn: async () => (await api.get<Application[]>("/recruitment/applications")).data,
+    refetchInterval: isCompany && tab === "applications" ? 5_000 : false,
+    refetchIntervalInBackground: false,
   });
   const invitations = useQuery({
     queryKey: ["recruitment", "invitations"],
@@ -172,6 +174,7 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
         queryClient.invalidateQueries({ queryKey: ["recruitment", "applications"] }),
         queryClient.invalidateQueries({ queryKey: ["recruitment", "opportunities"] }),
       ]);
+      setTab("applications");
     },
     onError: (error) => setActionError(getApiErrorMessage(error)),
   });
