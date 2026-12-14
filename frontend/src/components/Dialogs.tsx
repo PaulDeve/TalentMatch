@@ -23,11 +23,19 @@ type DialogRequest =
       message: string;
       value: string;
       resolve: (value: string | null) => void;
+    }
+  | {
+      id: number;
+      kind: "alert";
+      title: string;
+      message: string;
+      resolve: () => void;
     };
 
 interface DialogContextValue {
   confirm: (message: string) => Promise<boolean>;
   prompt: (message: string, defaultValue?: string) => Promise<string | null>;
+  alert: (message: string, title?: string) => Promise<void>;
 }
 
 interface DialogSurfaceProps {
@@ -42,6 +50,7 @@ function DialogSurface({ request, onResolve, onPromptChange }: DialogSurfaceProp
   const dialogRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const primaryRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement
@@ -52,6 +61,8 @@ function DialogSurface({ request, onResolve, onPromptChange }: DialogSurfaceProp
 
     if (request.kind === "prompt") {
       inputRef.current?.focus();
+    } else if (request.kind === "alert") {
+      primaryRef.current?.focus();
     } else {
       cancelRef.current?.focus();
     }
@@ -100,14 +111,18 @@ function DialogSurface({ request, onResolve, onPromptChange }: DialogSurfaceProp
       <section
         ref={dialogRef}
         className="app-dialog"
-        role="dialog"
+        role={request.kind === "alert" ? "alertdialog" : "dialog"}
         aria-modal="true"
         aria-labelledby={`app-dialog-title-${request.id}`}
         aria-describedby={`app-dialog-message-${request.id}`}
         onKeyDown={handleKeyDown}
       >
         <h2 id={`app-dialog-title-${request.id}`}>
-          {request.kind === "confirm" ? "Confirmar acción" : "Ingresar información"}
+          {request.kind === "confirm"
+            ? "Confirmar acción"
+            : request.kind === "prompt"
+              ? "Ingresar información"
+              : request.title}
         </h2>
         <p id={`app-dialog-message-${request.id}`} className="app-dialog-message">
           {request.message}
@@ -135,6 +150,17 @@ function DialogSurface({ request, onResolve, onPromptChange }: DialogSurfaceProp
               <button className="primary-button" type="submit">Aceptar</button>
             </div>
           </form>
+        ) : request.kind === "alert" ? (
+          <div className="app-dialog-actions">
+            <button
+              ref={primaryRef}
+              className="primary-button"
+              type="button"
+              onClick={() => onResolve(null)}
+            >
+              Entendido
+            </button>
+          </div>
         ) : (
           <div className="app-dialog-actions">
             <button ref={cancelRef} className="secondary-button" type="button" onClick={cancel}>
@@ -165,12 +191,19 @@ export function DialogProvider({ children }: { children: ReactNode }) {
     setQueue((previous) => [...previous, { id, kind: "prompt", message, value: defaultValue, resolve }]);
   }), []);
 
+  const alert = useCallback((message: string, title = "Operación completada") => new Promise<void>((resolve) => {
+    const id = nextId.current++;
+    setQueue((previous) => [...previous, { id, kind: "alert", title, message, resolve }]);
+  }), []);
+
   const resolveCurrent = useCallback((result: boolean | string | null) => {
     if (!current) return;
     if (current.kind === "confirm") {
       current.resolve(typeof result === "boolean" ? result : false);
-    } else {
+    } else if (current.kind === "prompt") {
       current.resolve(typeof result === "string" ? result : null);
+    } else {
+      current.resolve();
     }
     setQueue((previous) => previous[0]?.id === current.id ? previous.slice(1) : previous);
   }, [current]);
@@ -185,7 +218,7 @@ export function DialogProvider({ children }: { children: ReactNode }) {
   }, [current]);
 
   return (
-    <DialogContext.Provider value={{ confirm, prompt }}>
+    <DialogContext.Provider value={{ confirm, prompt, alert }}>
       {children}
       {current && createPortal(
         <DialogSurface

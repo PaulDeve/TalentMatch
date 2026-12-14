@@ -103,7 +103,7 @@ function formatStatus(value: string) {
 }
 
 export default function RecruitmentPage({ view }: { view: "explore" | "applications" | "invitations" | "company" | "linkages" }) {
-  const { confirm, prompt } = useDialogs();
+  const { alert, confirm, prompt } = useDialogs();
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<"opportunities" | "applications" | "invitations" | "recommendations" | "linkages">(
@@ -175,6 +175,10 @@ export default function RecruitmentPage({ view }: { view: "explore" | "applicati
         queryClient.invalidateQueries({ queryKey: ["recruitment", "opportunities"] }),
       ]);
       setTab("applications");
+      await alert(
+        "Tu postulación se envió correctamente. Puedes revisar su estado en Mis postulaciones.",
+        "¡Postulación enviada!",
+      );
     },
     onError: (error) => setActionError(getApiErrorMessage(error)),
   });
