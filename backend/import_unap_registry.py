@@ -14,6 +14,7 @@ ADMIN_PASSWORD = "Matching2026!"
 REGISTRY_PATH = Path(__file__).resolve().parent.parent / "registro_500_estudiantes_ingenieria_una_puno.md"
 
 CAREER_CODES = {
+    "Ingeniería Agronómica": "UNA-AGRON",
     "Ingeniería Estadística e Informática": "UNA-EST-INF",
     "Ingeniería de Sistemas": "UNA-SIS",
     "Ingeniería Civil": "UNA-CIV",
@@ -26,6 +27,7 @@ CAREER_CODES = {
     "Ingeniería Química": "UNA-QUIM",
     "Ingeniería Económica": "UNA-ECO",
     "Ingeniería Topográfica y Agrimensura": "UNA-TOP-AGR",
+    "Ingeniería de Minas": "UNA-MIN",
 }
 
 
